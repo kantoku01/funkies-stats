@@ -62,7 +62,6 @@ export function buildLineMessage(
     ? [`${formatTime(meet)} 球場集合`, `${formatTime(g.start_time)} 試合開始`, `${endTime(g.start_time)} 試合終了`]
     : ["未定"];
 
-  const managers = members.filter((m) => m.kind === "manager").map(name);
   const carpool = CARPOOL_SECTIONS.map(([group, heading]) => {
     // 配車には選手もマネージャーも入れる。未設定の人は個別
     const who = members.filter((p) => (p.carpool ?? "individual") === group).map(name);
@@ -77,7 +76,6 @@ export function buildLineMessage(
     ["◆ベース", g.bring_bases === null ? "未定" : g.bring_bases ? "必要" : "不要"],
     ["◆派遣審判", g.dispatched_umpire == null ? "未定" : g.dispatched_umpire ? "有り" : "無し"],
     ...(money.length > 0 ? [["◆当日のお金", ...money]] : []),
-    ["◆マネージャー", managers.length > 0 ? managers.join("、") : "無し"],
     ["◆配車", carpool.join("\n\n")],
     ...(g.memo ? [["◆メモ", g.memo]] : []),
   ];
