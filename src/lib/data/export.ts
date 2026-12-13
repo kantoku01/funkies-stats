@@ -6,6 +6,7 @@ import { STAT_COLUMNS } from "@/components/leaderboard/columns";
 import { toRow, toTeamRow } from "@/components/leaderboard/build-rows";
 import { toCsv } from "@/lib/csv";
 import { RESULT_LABEL as GAME_RESULT_LABEL } from "@/lib/format";
+import { DECISION_LABEL, formatInnings } from "@/lib/stats/pitching";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "./fetch-all";
 import { getSeasonStats } from "./stats";
@@ -14,6 +15,7 @@ export const EXPORT_KINDS = {
   stats: "成績一覧(シーズン)",
   "plate-appearances": "打席データ(全試合)",
   participants: "参加者(全試合)",
+  pitching: "投手成績(全試合)",
   games: "試合(全試合)",
   players: "選手",
   ledger: "チーム経費(入出金)",
@@ -134,6 +136,33 @@ export async function buildCsv(kind: ExportKind, season: number): Promise<string
         .map((r) => [r.game_id, gameById.get(r.game_id)?.game_date ?? "", r.player_id, nameOf.get(r.player_id) ?? "", r.batting_order, r.extra_stolen_bases] as const)
         .sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))
         .map((r) => [...r]),
+    );
+  }
+
+  if (kind === "pitching") {
+    const rows = await fetchAll((from, to) =>
+      supabase
+        .from("pitching_lines")
+        .select("game_id, player_id, appearance_order, outs, earned_runs, decision")
+        .order("game_id")
+        .order("appearance_order")
+        .range(from, to),
+    );
+    return toCsv(
+      ["試合ID", "試合日", "登板順", "選手ID", "氏名", "投球回", "アウト数", "自責点", "勝敗"],
+      rows
+        .map((r) => [
+          r.game_id,
+          gameById.get(r.game_id)?.game_date ?? "",
+          r.appearance_order,
+          r.player_id,
+          nameOf.get(r.player_id) ?? "",
+          formatInnings(r.outs),
+          r.outs,
+          r.earned_runs,
+          r.decision ? DECISION_LABEL[r.decision] : "",
+        ])
+        .sort((a, b) => String(a[1]).localeCompare(String(b[1])) || Number(a[2]) - Number(b[2])),
     );
   }
 

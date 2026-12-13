@@ -4,6 +4,7 @@ import { formatScore, GameResultBadge } from "@/components/game-result-badge";
 import { GameScheduleInfo, scheduleOf } from "@/components/game-schedule-info";
 import { GameTypeLabel } from "@/components/game-type-label";
 import { getParticipantsForAdmin } from "@/lib/data/games";
+import { getGamePitchingForAdmin } from "@/lib/data/pitching";
 import { formatGameDate } from "@/lib/format";
 import { loadGame } from "../load-game";
 import { DeleteGameButton } from "./delete-game-button";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "試合" };
 
 export default async function GamePage({ params }: PageProps<"/admin/games/[id]">) {
   const { id } = await params;
-  const [g, participants] = await Promise.all([loadGame(id), getParticipantsForAdmin(id)]);
+  const [g, participants, pitching] = await Promise.all([loadGame(id), getParticipantsForAdmin(id), getGamePitchingForAdmin(id)]);
   const paCount = participants.reduce((sum, p) => sum + p.paCount, 0);
   const label = `${g.season}/${formatGameDate(g.game_date)}`;
 
@@ -20,7 +21,8 @@ export default async function GamePage({ params }: PageProps<"/admin/games/[id]"
     { href: `/admin/games/${g.id}/edit`, title: "試合情報", detail: "日付・相手・スコア" },
     { href: `/admin/games/${g.id}/participants`, title: "参加者", detail: `${participants.length}人` },
     { href: `/admin/games/${g.id}/batting`, title: "打撃入力", detail: `${paCount}打席` },
-  ].filter((_, i) => g.status !== "cancelled" || i === 0); // 雨天中止は参加者・打撃入力なし
+    { href: `/admin/games/${g.id}/pitching`, title: "投手成績", detail: `${pitching.length}人` },
+  ].filter((_, i) => g.status !== "cancelled" || i === 0); // 雨天中止は参加者・打撃・投手の入力なし
 
   return (
     <section className="space-y-5">

@@ -74,7 +74,8 @@ export default async function BattingPage({ params, searchParams }: PageProps<"/
         players={list}
         initial={initial}
         startPlayerId={requested ?? firstEmpty}
-        finishHref={`/games/${id}`}
+        finishHref={`/admin/games/${id}/pitching`}
+        finishLabel="保存して投手成績へ ›"
       />
     </section>
   );

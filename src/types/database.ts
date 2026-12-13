@@ -335,6 +335,34 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["game_costs"]["Insert"]>;
         Relationships: [];
       };
+      pitching_lines: {
+        Row: {
+          game_id: string;
+          player_id: string;
+          appearance_order: number;
+          outs: number;
+          earned_runs: number;
+          decision: "win" | "loss" | "save" | null;
+        };
+        Insert: {
+          game_id: string;
+          player_id: string;
+          appearance_order: number;
+          outs: number;
+          earned_runs?: number;
+          decision?: "win" | "loss" | "save" | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["pitching_lines"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "pitching_lines_game_id_fkey";
+            columns: ["game_id"];
+            isOneToOne: false;
+            referencedRelation: "games";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       editors: {
         Row: { user_id: string; display_name: string };
         Insert: { user_id: string; display_name: string };

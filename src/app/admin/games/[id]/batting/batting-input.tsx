@@ -25,6 +25,7 @@ type Props = {
   initial: Record<string, PlayerData>;
   startPlayerId: string | null;
   finishHref: string;
+  finishLabel?: string; // 最後の選手のボタン(例: 「保存して投手成績へ」)
 };
 
 const snapshot = (d: PlayerData) => JSON.stringify(d);
@@ -35,7 +36,7 @@ const BUTTON_STYLE: Record<"hit" | "walk" | "out", string> = {
   out: "bg-slate-600 text-white active:bg-slate-700",
 };
 
-export function BattingInput({ gameId, players, initial, startPlayerId, finishHref }: Props) {
+export function BattingInput({ gameId, players, initial, startPlayerId, finishHref, finishLabel = "保存して終了" }: Props) {
   const router = useRouter();
   const [data, setData] = useState<Record<string, PlayerData>>(initial);
   // 保存済みの内容(これと違えば「未保存」)
@@ -352,7 +353,7 @@ export function BattingInput({ gameId, players, initial, startPlayerId, finishHr
             disabled={pending}
             className="min-h-12 w-full rounded-md bg-brand-600 text-lg font-bold text-white disabled:opacity-60"
           >
-            {pending ? "保存中…" : isLast ? "保存して終了" : `次の選手へ(${players[index + 1].name})›`}
+            {pending ? "保存中…" : isLast ? finishLabel : `次の選手へ(${players[index + 1].name})›`}
           </button>
         </div>
       </div>

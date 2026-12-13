@@ -8,10 +8,12 @@ import { GameFilterTabs } from "@/components/game-filter-tabs";
 import { SeasonTabs } from "@/components/season-tabs";
 import { battingSummary } from "@/lib/batting/entry";
 import { getPlayerPage } from "@/lib/data/detail";
+import { getPlayerPitching } from "@/lib/data/pitching";
 import { getSeasonStats, getSeasonTournaments } from "@/lib/data/stats";
 import { matchesFilter, parseGameFilter } from "@/lib/games/type-label";
 import { formatGameDate } from "@/lib/format";
 import { formatRate, type PlayerSeasonStats } from "@/lib/stats";
+import { DECISION_LABEL, formatEra, formatInnings, formatRecord, formatWinPct } from "@/lib/stats/pitching";
 
 export const metadata: Metadata = { title: "個人成績" };
 
@@ -113,6 +115,11 @@ async function PlayerView({
           </div>
         </>
       )}
+      {season !== null && (
+        <Suspense fallback={null}>
+          <PlayerPitching playerId={id} season={season} />
+        </Suspense>
+      )}
     </section>
   );
 }
@@ -171,6 +178,48 @@ function SeasonSummary({ season, line, qualifiedLabel }: { season: number; line:
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+// 投げたことがあれば投手成績(そのシーズン)と試合ごとの投手成績
+async function PlayerPitching({ playerId, season }: { playerId: string; season: number }) {
+  const data = await getPlayerPitching(playerId, season);
+  if (!data) return null;
+  const t = data.totals;
+  return (
+    <div className="space-y-2">
+      <h2 className="text-sm font-bold text-slate-600">{season}年 投手成績</h2>
+      <dl className="grid grid-cols-4 gap-2 text-center">
+        {(
+          [
+            ["防御率", formatEra(t)],
+            ["勝敗", formatRecord(t)],
+            ["勝率", formatWinPct(t)],
+            ["投球回", formatInnings(t.outs)],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} className="rounded-md border border-slate-200 bg-white px-1 py-2">
+            <dt className="text-xs text-slate-500">{label}</dt>
+            <dd className="text-lg font-bold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-white text-sm">
+        {data.games.map((g) => (
+          <li key={g.game_id}>
+            <Link href={`/games/${g.game_id}`} className="flex min-h-11 items-center gap-3 px-3">
+              <span className="w-20 shrink-0 tabular-nums">{formatGameDate(g.game_date)}</span>
+              <span className="min-w-0 flex-1 truncate">{g.opponent ?? "(対戦相手未入力)"}</span>
+              <span className="shrink-0 tabular-nums">
+                {formatInnings(g.outs)}回 自責{g.earned_runs}
+                {g.decision && <span className="ml-2 font-bold">{DECISION_LABEL[g.decision]}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-slate-500">防御率 = 自責点 × 7 ÷ 投球回(7イニング基準)</p>
     </div>
   );
 }

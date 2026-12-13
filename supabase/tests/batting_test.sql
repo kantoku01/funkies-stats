@@ -69,4 +69,18 @@ set role anon;
 select pg_temp.expect_error($$select public.save_player_batting('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '[]', 0)$$, '匿名ユーザーは実行できない');
 reset role;
 
+-- 投手成績
+insert into public.game_participants (game_id, player_id) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002');
+insert into public.pitching_lines (game_id, player_id, appearance_order, outs, earned_runs, decision)
+  values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 1, 15, 2, 'win');
+select pg_temp.expect((select count(*)::text from public.pitching_lines), '1', '投手成績を入れられる');
+select pg_temp.expect_error($$insert into public.pitching_lines (game_id, player_id, appearance_order, outs, decision) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 2, 6, 'win')$$, '勝ちは1試合に1人');
+select pg_temp.expect_error($$insert into public.pitching_lines (game_id, player_id, appearance_order, outs) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000099', 2, 6)$$, '参加者でない人は投手にできない');
+select pg_temp.expect_error($$insert into public.pitching_lines (game_id, player_id, appearance_order, outs) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 2, 91)$$, '投球回の上限');
+set role anon;
+select pg_temp.expect_error($$insert into public.pitching_lines (game_id, player_id, appearance_order, outs) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 2, 6)$$, '匿名は書き込めない');
+reset role;
+delete from public.game_participants where game_id = '20000000-0000-0000-0000-000000000001' and player_id = '10000000-0000-0000-0000-000000000001';
+select pg_temp.expect((select count(*)::text from public.pitching_lines), '0', '参加者から外すと投手成績も消える');
+
 \echo 'BATTING TESTS PASSED'
