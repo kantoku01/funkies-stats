@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getParticipantsForAdmin } from "@/lib/data/games";
 import { getGamePitchingForAdmin } from "@/lib/data/pitching";
 import { getPlayersForAdmin } from "@/lib/data/players";
+import { getTeamSettings } from "@/lib/data/settings";
 import { formatGameDate } from "@/lib/format";
 import { resolveNumber } from "@/lib/stats";
 import { loadGame } from "../../load-game";
@@ -12,11 +13,12 @@ export const metadata: Metadata = { title: "投手成績" };
 
 export default async function PitchingPage({ params }: PageProps<"/admin/games/[id]/pitching">) {
   const { id } = await params;
-  const [game, participants, lines, { players, numbers }] = await Promise.all([
+  const [game, participants, lines, { players, numbers }, settings] = await Promise.all([
     loadGame(id),
     getParticipantsForAdmin(id),
     getGamePitchingForAdmin(id),
     getPlayersForAdmin(),
+    getTeamSettings(),
   ]);
 
   if (participants.length === 0) {
@@ -57,6 +59,7 @@ export default async function PitchingPage({ params }: PageProps<"/admin/games/[
       <PitchingForm
         gameId={id}
         members={members}
+        eraInnings={settings.eraInnings}
         initial={lines.map((l) => ({
           playerId: l.player_id,
           innings: String(Math.floor(l.outs / 3)),

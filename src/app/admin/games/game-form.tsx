@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { defaultMeetTime, resultFromScores, UNIFORM_COLORS, type GameFormValues } from "@/lib/games/form";
+import { defaultMeetTime, resultFromScores, type GameFormValues } from "@/lib/games/form";
 import type { GameStatus } from "@/types/database";
 import { ROUND_SUGGESTIONS, STAGE_LABEL } from "@/lib/games/type-label";
 import type { GameFormState } from "./actions";
@@ -15,6 +15,9 @@ type Props = {
   initialStatus?: GameStatus; // 編集前の状態(予定 → 終了にしたら参加者登録へ進む)
   tournaments: { id: string; season: number; name: string }[];
   venues: { venue: string; mapUrl: string | null }[]; // これまでの場所(地図の URL を引き継ぐ)
+  uniformColors: string[]; // 設定のユニフォームの色
+  teamName: string; // スコア欄の見出し
+  meetBeforeMinutes: number; // 設定: 集合は開始の何分前
   costMembers?: { id: string; name: string }[]; // 渡したときだけ、当日のお金もまとめて入れられる(試合の追加)
   cancelHref: string;
   returnTo?: "game"; // 保存したら試合の画面(公開側)に戻る
@@ -47,6 +50,9 @@ function GameFormFields({
   initialStatus,
   tournaments,
   venues,
+  uniformColors,
+  teamName,
+  meetBeforeMinutes,
   costMembers,
   cancelHref,
   returnTo,
@@ -142,8 +148,8 @@ function GameFormFields({
             onChange={(e) => {
               const next = e.target.value;
               // 集合時間が空か、前の開始時間から自動で入れたままなら、開始の50分前に合わせる
-              if (meetTime === "" || (startTime && meetTime === defaultMeetTime(startTime))) {
-                setMeetTime(/^\d{2}:\d{2}/.test(next) ? defaultMeetTime(next) : "");
+              if (meetTime === "" || (startTime && meetTime === defaultMeetTime(startTime, meetBeforeMinutes))) {
+                setMeetTime(/^\d{2}:\d{2}/.test(next) ? defaultMeetTime(next, meetBeforeMinutes) : "");
               }
               setStartTime(next);
             }}
@@ -152,7 +158,7 @@ function GameFormFields({
           />
         </Field>
       </div>
-      <p className="-mt-3 text-xs text-slate-500">集合時間は開始の50分前が自動で入ります(変更もできます)。</p>
+      <p className="-mt-3 text-xs text-slate-500">集合時間は開始の{meetBeforeMinutes}分前が自動で入ります(変更もできます)。</p>
 
       <Field label="場所(グラウンド)" error={state.errors.venue}>
         <input
@@ -191,7 +197,7 @@ function GameFormFields({
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium">ユニフォーム</legend>
           <div className="grid grid-cols-2 gap-1">
-            {UNIFORM_COLORS.map((color) => (
+            {uniformColors.map((color) => (
               <label key={color} className={TOGGLE}>
                 <input
                   type="radio"
@@ -260,7 +266,7 @@ function GameFormFields({
             <span className="text-sm font-medium">スコア(任意)</span>
             <div className="flex items-center gap-2">
               <label className="flex flex-1 flex-col gap-1">
-                <span className="text-xs text-slate-500">ファンキーズ</span>
+                <span className="text-xs text-slate-500">{teamName}</span>
                 <input
                   name="teamScore"
                   inputMode="numeric"

@@ -9,6 +9,7 @@ import { SeasonTabs } from "@/components/season-tabs";
 import { battingSummary } from "@/lib/batting/entry";
 import { getPlayerPage } from "@/lib/data/detail";
 import { getPlayerPitching } from "@/lib/data/pitching";
+import { getTeamSettings } from "@/lib/data/settings";
 import { getSeasonStats, getSeasonTournaments } from "@/lib/data/stats";
 import { matchesFilter, parseGameFilter } from "@/lib/games/type-label";
 import { formatGameDate } from "@/lib/format";
@@ -184,7 +185,7 @@ function SeasonSummary({ season, line, qualifiedLabel }: { season: number; line:
 
 // 投げたことがあれば投手成績(そのシーズン)と試合ごとの投手成績
 async function PlayerPitching({ playerId, season }: { playerId: string; season: number }) {
-  const data = await getPlayerPitching(playerId, season);
+  const [data, { eraInnings }] = await Promise.all([getPlayerPitching(playerId, season), getTeamSettings()]);
   if (!data) return null;
   const t = data.totals;
   return (
@@ -193,7 +194,7 @@ async function PlayerPitching({ playerId, season }: { playerId: string; season: 
       <dl className="grid grid-cols-4 gap-2 text-center">
         {(
           [
-            ["防御率", formatEra(t)],
+            ["防御率", formatEra(t, eraInnings)],
             ["勝敗", formatRecord(t)],
             ["勝率", formatWinPct(t)],
             ["投球回", formatInnings(t.outs)],
@@ -219,7 +220,9 @@ async function PlayerPitching({ playerId, season }: { playerId: string; season: 
           </li>
         ))}
       </ul>
-      <p className="text-xs text-slate-500">防御率 = 自責点 × 7 ÷ 投球回(7イニング基準)</p>
+      <p className="text-xs text-slate-500">
+        防御率 = 自責点 × {eraInnings} ÷ 投球回({eraInnings}イニング基準)
+      </p>
     </div>
   );
 }

@@ -363,6 +363,34 @@ export type Database = {
           },
         ];
       };
+      team_settings: {
+        Row: {
+          id: boolean;
+          team_name: string;
+          logo_url: string | null;
+          video_url: string | null;
+          game_minutes: number;
+          meet_before_minutes: number;
+          uniform_colors: string[];
+          schedule_weekday: number;
+          era_innings: number;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          team_name?: string;
+          logo_url?: string | null;
+          video_url?: string | null;
+          game_minutes?: number;
+          meet_before_minutes?: number;
+          uniform_colors?: string[];
+          schedule_weekday?: number;
+          era_innings?: number;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["team_settings"]["Insert"]>;
+        Relationships: [];
+      };
       editors: {
         Row: { user_id: string; display_name: string };
         Insert: { user_id: string; display_name: string };

@@ -58,6 +58,16 @@ select public.answer_attendance(pg_temp.sun() + 1, '10000000-0000-0000-0000-0000
 select pg_temp.expect((select count(*)::text from public.attendance_answers), '2', '足した日付には回答できる');
 reset role;
 
+-- 出欠を取る曜日を土曜(6)に変えると、土曜に回答でき、日曜には回答できない
+update public.team_settings set schedule_weekday = 6;
+set role anon;
+select public.answer_attendance(pg_temp.sun() - 1, '10000000-0000-0000-0000-000000000001', 'yes', null);
+select pg_temp.expect((select answer from public.attendance_answers where day = pg_temp.sun() - 1), 'yes', '設定の曜日(土曜)に回答できる');
+select pg_temp.expect_error($$select public.answer_attendance(pg_temp.sun() + 7, '10000000-0000-0000-0000-000000000001', 'yes', null)$$, '設定の曜日でない日曜は回答できない');
+select pg_temp.expect_error($$update public.team_settings set team_name = 'x'$$, '匿名は設定を変えられない');
+reset role;
+update public.team_settings set schedule_weekday = 0;
+
 -- 選手を消すと回答も消える
 delete from public.players where id = '10000000-0000-0000-0000-000000000004';
 -- 別の予定(忘年会など)の出欠

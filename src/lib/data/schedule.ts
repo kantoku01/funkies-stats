@@ -6,6 +6,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import type { CarpoolGroup, GameResult, GameStatus } from "@/types/database";
 import { fetchAll } from "./fetch-all";
+import { getTeamSettings, SETTINGS_TAG } from "./settings";
 import { STATS_TAG } from "./stats";
 
 // 予定・出欠のキャッシュタグ。回答や予定を書き換えたら updateTag(SCHEDULE_TAG) を呼ぶ
@@ -59,11 +60,12 @@ export type ScheduleMonth = { days: ScheduleDay[]; members: ScheduleMember[] };
 // 月の予定と出欠(誰でも閲覧)
 export async function getScheduleMonth(m: Month): Promise<ScheduleMonth> {
   "use cache: remote";
-  cacheTag(SCHEDULE_TAG, STATS_TAG);
+  cacheTag(SCHEDULE_TAG, STATS_TAG, SETTINGS_TAG);
   cacheLife("hours");
 
   const { first, last } = monthRange(m);
   const supabase = createPublicClient();
+  const settings = await getTeamSettings(); // 出欠を取る曜日
   const [dates, games, answers, players, numbers, events, eventAnswers] = await Promise.all([
     fetchAll((from, to) =>
       supabase.from("schedule_dates").select("day, kind, note, extra").gte("day", first).lte("day", last).order("day").range(from, to),
@@ -151,6 +153,7 @@ export async function getScheduleMonth(m: Month): Promise<ScheduleMonth> {
   const days = scheduleDays(
     m,
     dates.filter((d) => d.extra).map((d) => d.day),
+    settings.scheduleWeekday,
   ).map((day) => {
     const d = byDay.get(day);
     return {

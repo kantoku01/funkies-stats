@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { getCurrentEditor } from "@/lib/auth";
+import { getTeamSettings } from "@/lib/data/settings";
 import { adminConfigured, createAdminClient } from "@/lib/supabase/admin";
 import { AddEditorForm, ChangePasswordForm, EditorRow } from "./editor-forms";
 
 export const metadata: Metadata = { title: "編集者の管理" };
 
 export default async function EditorsPage() {
-  const me = await getCurrentEditor();
+  const [me, { teamName }] = await Promise.all([getCurrentEditor(), getTeamSettings()]);
   return (
     <section className="space-y-6">
       <h1 className="text-xl font-bold">編集者の管理</h1>
       {adminConfigured() ? (
-        <EditorList myUserId={me?.userId ?? null} />
+        <EditorList myUserId={me?.userId ?? null} teamName={teamName} />
       ) : (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
           編集者の追加には、Vercel の環境変数 SUPABASE_SECRET_KEY(Supabase の Project Settings &gt; API Keys の Secret key)の登録が必要です。
@@ -42,7 +43,7 @@ async function loadEditors() {
   }
 }
 
-async function EditorList({ myUserId }: { myUserId: string | null }) {
+async function EditorList({ myUserId, teamName }: { myUserId: string | null; teamName: string }) {
   const loaded = await loadEditors();
   if ("error" in loaded) {
     return (
@@ -74,6 +75,7 @@ async function EditorList({ myUserId }: { myUserId: string | null }) {
                 email={u?.email ?? "(メールアドレス不明)"}
                 lastSignIn={u?.last_sign_in_at ?? null}
                 isMe={e.user_id === myUserId}
+                teamName={teamName}
               />
             );
           })}
@@ -81,7 +83,7 @@ async function EditorList({ myUserId }: { myUserId: string | null }) {
       </div>
       <div className="space-y-2">
         <h2 className="font-bold">編集者を追加する</h2>
-        <AddEditorForm />
+        <AddEditorForm teamName={teamName} />
       </div>
     </>
   );

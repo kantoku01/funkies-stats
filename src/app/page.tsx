@@ -7,6 +7,7 @@ import { categoryScore, RANKING_CATEGORIES, type RankingCategory } from "@/compo
 import { GameScheduleInfo, scheduleOf } from "@/components/game-schedule-info";
 import { GameTypeLabel } from "@/components/game-type-label";
 import { getGamesBySeason, getNextGame } from "@/lib/data/games";
+import { getTeamSettings } from "@/lib/data/settings";
 import { formatGameDate } from "@/lib/format";
 import { todayInJapan } from "@/lib/season";
 import { getSeasons, getSeasonStats, type SeasonStatsWithNumbers } from "@/lib/data/stats";
@@ -34,10 +35,11 @@ async function HomeView() {
   if (season === null) {
     return <p className="text-slate-600">まだ試合が登録されていません。</p>;
   }
-  const [stats, allGames, nextGame] = await Promise.all([
+  const [stats, allGames, nextGame, settings] = await Promise.all([
     getSeasonStats(season),
     getGamesBySeason(season),
     getNextGame(todayInJapan(new Date())),
+    getTeamSettings(),
   ]);
   // 直近の試合・連勝は終了した試合だけで数える
   const games = allGames.flatMap((g) => (g.status === "completed" && g.result ? [{ ...g, result: g.result }] : []));
@@ -67,7 +69,7 @@ async function HomeView() {
               <GameTypeLabel game={nextGame} />
             </div>
             <p className="text-lg font-bold">{nextGame.opponent ? `vs ${nextGame.opponent}` : "対戦相手未定"}</p>
-            <GameScheduleInfo info={scheduleOf(nextGame)} />
+            <GameScheduleInfo info={scheduleOf(nextGame)} times={settings} />
           </Link>
         </section>
       )}

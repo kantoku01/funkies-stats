@@ -86,14 +86,14 @@ export function DayEditor({
   );
 }
 
-// 編集者向け: 日曜以外の日付を足す
-export function AddDateForm({ first, last }: { first: string; last: string }) {
+// 編集者向け: 出欠を取る曜日(設定)以外の日付を足す
+export function AddDateForm({ first, last, weekdayLabel }: { first: string; last: string; weekdayLabel: string }) {
   const [state, action, pending] = useActionState<ScheduleEditState, FormData>(saveScheduleDate, { message: null });
   return (
     <form action={action} className="flex items-end gap-2 text-sm">
       <input type="hidden" name="extra" value="1" />
       <label className="flex-1 space-y-1">
-        <span className="text-slate-600">日曜以外の日付を足す(祝日など)</span>
+        <span className="text-slate-600">{weekdayLabel}曜以外の日付を足す(祝日など)</span>
         <input type="date" name="day" min={first} max={last} required className="block min-h-10 w-full rounded-md border border-slate-300 px-2" />
       </label>
       <label className="space-y-1">

@@ -19,19 +19,22 @@ import {
   type Answer,
 } from "@/lib/schedule/month";
 import { buildScheduleMessage } from "@/lib/schedule/share-message";
+import { WEEKDAY_LABEL } from "@/lib/settings";
+import { getTeamSettings } from "@/lib/data/settings";
 import { todayInJapan } from "@/lib/season";
 import { AnswerForm } from "./answer-form";
 import { AddDateForm, DayEditor } from "./day-editor";
 import { EventEditor } from "./event-editor";
 import { ShareButtons } from "./share-buttons";
 
-// LINE に貼ったときのプレビュー: 「11月の予定・出欠|ファンキーズ」
+// LINE に貼ったときのプレビュー: 「11月の予定・出欠|チーム名」
 export async function generateMetadata({ params }: PageProps<"/schedule/[month]">): Promise<Metadata> {
   const m = parseMonth((await params).month);
   if (!m) return {};
+  const settings = await getTeamSettings();
   const title = `${m.month}月の予定・出欠`;
-  const description = "名前を選んで、日曜ごとに ○△× で回答してください。";
-  return { title, description, openGraph: { title: `${title}|ファンキーズ`, description } };
+  const description = `名前を選んで、${WEEKDAY_LABEL[settings.scheduleWeekday]}曜ごとに ○△× で回答してください。`;
+  return { title, description, openGraph: { title: `${title}|${settings.teamName}`, description } };
 }
 
 export default function SchedulePage({ params }: PageProps<"/schedule/[month]">) {
@@ -48,7 +51,7 @@ const KIND_LABEL = { practice: "活動予定", off: "休み", tbd: "未定" } as
 const isClosed = (d: ScheduleDay) => d.kind === "off" && d.games.length === 0;
 
 // 試合1つを1行で。同じ日に複数あれば「第1試合」「第2試合」
-function gameText(g: ScheduleDay["games"][number], i: number, total: number): string {
+function gameText(g: ScheduleDay["games"][number], i: number, total: number, gameMinutes: number): string {
   return [
     total > 1 ? `第${i + 1}試合` : "試合",
     g.opponent ? `vs ${g.opponent}` : "(相手未定)",
@@ -57,7 +60,7 @@ function gameText(g: ScheduleDay["games"][number], i: number, total: number): st
       : g.status === "cancelled"
         ? "雨天中止"
         : null,
-    formatGameTime(g.start_time),
+    formatGameTime(g.start_time, gameMinutes),
     g.venue,
     g.game_type === "official" ? gameTypeLabel(g) : null,
   ]
@@ -66,15 +69,25 @@ function gameText(g: ScheduleDay["games"][number], i: number, total: number): st
 }
 
 // 日付の予定を1行で(試合があれば試合を優先)
-function eventText(d: ScheduleDay): string {
-  if (d.games.length > 0) return d.games.map((g, i) => gameText(g, i, d.games.length)).join(" / ");
+function eventText(d: ScheduleDay, gameMinutes: number): string {
+  if (d.games.length > 0) return d.games.map((g, i) => gameText(g, i, d.games.length, gameMinutes)).join(" / ");
   return [KIND_LABEL[d.kind], d.note].filter(Boolean).join(" ");
 }
 
 // 試合の予定・結果を枠で囲んで出す
-function GameBox({ game: g, index, total }: { game: ScheduleDay["games"][number]; index: number; total: number }) {
+function GameBox({
+  game: g,
+  index,
+  total,
+  gameMinutes,
+}: {
+  game: ScheduleDay["games"][number];
+  index: number;
+  total: number;
+  gameMinutes: number;
+}) {
   const score = g.team_score !== null && g.opponent_score !== null ? ` ${g.team_score}-${g.opponent_score}` : "";
-  const sub = [formatGameTime(g.start_time), g.venue, g.game_type === "official" ? gameTypeLabel(g) : null].filter(Boolean).join(" ");
+  const sub = [formatGameTime(g.start_time, gameMinutes), g.venue, g.game_type === "official" ? gameTypeLabel(g) : null].filter(Boolean).join(" ");
   return (
     <div className="rounded-md border border-accent-200 bg-accent-50">
       <Link href={`/games/${g.id}`} className="block px-3 py-2">
@@ -179,13 +192,13 @@ async function ScheduleShare() {
       return { month, days: (await getScheduleMonth(month)).days };
     }),
   );
-  return <ShareButtons message={buildScheduleMessage(siteUrl, today, months)} />;
+  return <ShareButtons message={buildScheduleMessage(siteUrl, today, months, await getTeamSettings())} />;
 }
 
 async function ScheduleView({ params }: { params: PageProps<"/schedule/[month]">["params"] }) {
   const m = parseMonth((await params).month);
   if (!m) notFound();
-  const { days, members } = await getScheduleMonth(m);
+  const [{ days, members }, settings] = await Promise.all([getScheduleMonth(m), getTeamSettings()]);
   const { first, last } = monthRange(m);
   const prev = monthKey(shiftMonth(m, -1));
   const next = monthKey(shiftMonth(m, 1));
@@ -194,7 +207,7 @@ async function ScheduleView({ params }: { params: PageProps<"/schedule/[month]">
   const activeOn = (mem: ScheduleMember, day: string) => mem.joinedOn <= day && (mem.leftOn === null || mem.leftOn >= day);
   // 回答する対象: 休みでない日 + 別の予定(忘年会など)。別の予定のキーは "e:<id>"
   const targets = days.flatMap((d) => [
-    ...(isClosed(d) ? [] : [{ key: d.day, day: d.day, label: formatGameDate(d.day), short: formatGameDate(d.day, false), event: eventText(d), answers: d.answers }]),
+    ...(isClosed(d) ? [] : [{ key: d.day, day: d.day, label: formatGameDate(d.day), short: formatGameDate(d.day, false), event: eventText(d, settings.gameMinutes), answers: d.answers }]),
     ...d.events.map((e) => ({
       key: `e:${e.id}`,
       day: d.day,
@@ -259,12 +272,12 @@ async function ScheduleView({ params }: { params: PageProps<"/schedule/[month]">
               {hasGame ? (
                 <div className="mt-2 space-y-2">
                   {d.games.map((g, i) => (
-                    <GameBox key={g.id} game={g} index={i} total={d.games.length} />
+                    <GameBox key={g.id} game={g} index={i} total={d.games.length} gameMinutes={settings.gameMinutes} />
                   ))}
                   {d.note && <p className="text-sm text-slate-600">{d.note}</p>}
                 </div>
               ) : (
-                <p className={`text-sm ${d.kind === "off" ? "text-slate-400" : "text-slate-700"}`}>{eventText(d)}</p>
+                <p className={`text-sm ${d.kind === "off" ? "text-slate-400" : "text-slate-700"}`}>{eventText(d, settings.gameMinutes)}</p>
               )}
               {!closed && answered.length > 0 && (
                 <details className="mt-1 text-sm">
@@ -286,7 +299,7 @@ async function ScheduleView({ params }: { params: PageProps<"/schedule/[month]">
       </ul>
 
       <EditorOnly>
-        <AddDateForm first={first} last={last} />
+        <AddDateForm first={first} last={last} weekdayLabel={WEEKDAY_LABEL[settings.scheduleWeekday]} />
       </EditorOnly>
 
       {/* 回答 */}

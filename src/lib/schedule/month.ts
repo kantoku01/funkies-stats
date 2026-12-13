@@ -32,10 +32,11 @@ export function monthRange({ year, month }: Month): { first: string; last: strin
 }
 
 // その月の日曜日
-export function sundaysOf({ year, month }: Month): string[] {
+// その月の、指定した曜日(0 = 日曜 … 6 = 土曜。設定の「出欠を取る曜日」)の日付
+export function weekdaysOf({ year, month }: Month, weekday = 0): string[] {
   const days: string[] = [];
   const d = new Date(Date.UTC(year, month - 1, 1));
-  while (d.getUTCDay() !== 0) d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() !== weekday) d.setUTCDate(d.getUTCDate() + 1);
   while (d.getUTCMonth() === month - 1) {
     days.push(d.toISOString().slice(0, 10));
     d.setUTCDate(d.getUTCDate() + 7);
@@ -43,14 +44,17 @@ export function sundaysOf({ year, month }: Month): string[] {
   return days;
 }
 
-// ページに並べる日付: 日曜 + 足した日付(重複なし、日付順)
-export function scheduleDays(m: Month, extraDays: string[]): string[] {
+export const sundaysOf = (m: Month) => weekdaysOf(m, 0);
+
+// ページに並べる日付: 設定の曜日 + 足した日付(重複なし、日付順)
+export function scheduleDays(m: Month, extraDays: string[], weekday = 0): string[] {
   const { first, last } = monthRange(m);
   const extras = extraDays.filter((d) => d >= first && d <= last);
-  return [...new Set([...sundaysOf(m), ...extras])].sort();
+  return [...new Set([...weekdaysOf(m, weekday), ...extras])].sort();
 }
 
-export const isSunday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
+export const isWeekday = (day: string, weekday: number) => new Date(`${day}T00:00:00Z`).getUTCDay() === weekday;
+export const isSunday = (day: string) => isWeekday(day, 0);
 
 // 日付ごとの集計
 export function countAnswers(answers: { answer: Answer }[]): Record<Answer, number> {

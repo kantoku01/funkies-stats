@@ -1,5 +1,5 @@
 import { formatGameDate } from "@/lib/format";
-import { defaultMeetTime, formatTime, GAME_HOURS } from "@/lib/games/form";
+import { defaultMeetTime, formatGameTime, formatTime } from "@/lib/games/form";
 import { gameTypeLabel, type GameTypeInfo } from "@/lib/games/type-label";
 import type { CarpoolGroup } from "@/types/database";
 
@@ -40,26 +40,22 @@ export function shortNames(fullNames: { id: string; fullName: string }[]): Map<s
   );
 }
 
-// "13:00:00" に2時間足して "15:00"
-function endTime(start: string): string {
-  const [h, m] = start.split(":");
-  return `${(Number(h) + GAME_HOURS) % 24}:${m}`;
-}
-
 // members は背番号順など並べたい順で渡す。names は shortNames の結果(チーム全員から作ると、名字の重なりが試合ごとに変わらない)
-// money は当日のお金の行(costLines の結果。なければ空)
+// money は当日のお金の行(costLines の結果。なければ空)。times は設定の試合の長さ・集合の分(なければ既定値)
 export function buildLineMessage(
   g: LineMessageGame,
   members: LineMessageMember[],
   names: Map<string, string>,
   money: string[] = [],
+  times: { gameMinutes?: number; meetBeforeMinutes?: number } = {},
 ): string {
   const name = (m: LineMessageMember) => names.get(m.id) ?? m.fullName;
   const title = [formatGameDate(g.game_date), gameTypeLabel(g), `vs ${g.opponent ?? "相手未定"}`].join(" ");
 
-  const meet = g.meet_time ?? (g.start_time ? defaultMeetTime(g.start_time) : null);
+  const meet = g.meet_time ?? (g.start_time ? defaultMeetTime(g.start_time, times.meetBeforeMinutes) : null);
+  const end = g.start_time ? formatGameTime(g.start_time, times.gameMinutes).split("〜")[1] : "";
   const schedule = g.start_time
-    ? [`${formatTime(meet)} 球場集合`, `${formatTime(g.start_time)} 試合開始`, `${endTime(g.start_time)} 試合終了`]
+    ? [`${formatTime(meet)} 球場集合`, `${formatTime(g.start_time)} 試合開始`, `${end} 試合終了`]
     : ["未定"];
 
   const carpool = CARPOOL_SECTIONS.map(([group, heading]) => {

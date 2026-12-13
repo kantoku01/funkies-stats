@@ -5,6 +5,7 @@ import { GameScheduleInfo, scheduleOf } from "@/components/game-schedule-info";
 import { GameTypeLabel } from "@/components/game-type-label";
 import { getParticipantsForAdmin } from "@/lib/data/games";
 import { getGamePitchingForAdmin } from "@/lib/data/pitching";
+import { getTeamSettings } from "@/lib/data/settings";
 import { formatGameDate } from "@/lib/format";
 import { loadGame } from "../load-game";
 import { DeleteGameButton } from "./delete-game-button";
@@ -13,7 +14,12 @@ export const metadata: Metadata = { title: "試合" };
 
 export default async function GamePage({ params }: PageProps<"/admin/games/[id]">) {
   const { id } = await params;
-  const [g, participants, pitching] = await Promise.all([loadGame(id), getParticipantsForAdmin(id), getGamePitchingForAdmin(id)]);
+  const [g, participants, pitching, settings] = await Promise.all([
+    loadGame(id),
+    getParticipantsForAdmin(id),
+    getGamePitchingForAdmin(id),
+    getTeamSettings(),
+  ]);
   const paCount = participants.reduce((sum, p) => sum + p.paCount, 0);
   const label = `${g.season}/${formatGameDate(g.game_date)}`;
 
@@ -52,7 +58,7 @@ export default async function GamePage({ params }: PageProps<"/admin/games/[id]"
           )}
         </p>
       </div>
-      <GameScheduleInfo info={scheduleOf(g)} className="rounded-md border border-slate-200 bg-white p-3" />
+      <GameScheduleInfo info={scheduleOf(g)} times={settings} className="rounded-md border border-slate-200 bg-white p-3" />
       {g.memo && <p className="whitespace-pre-wrap text-sm text-slate-600">{g.memo}</p>}
       {g.status === "scheduled" && (
         <Link

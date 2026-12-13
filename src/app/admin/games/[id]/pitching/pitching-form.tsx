@@ -15,7 +15,17 @@ const DECISIONS = [
 ] as const;
 
 // 投げた人を登板順に並べて、投球回・自責点・勝敗を入れる
-export function PitchingForm({ gameId, members, initial }: { gameId: string; members: Member[]; initial: PitchingRowInput[] }) {
+export function PitchingForm({
+  gameId,
+  members,
+  initial,
+  eraInnings,
+}: {
+  gameId: string;
+  members: Member[];
+  initial: PitchingRowInput[];
+  eraInnings: number;
+}) {
   const [state, action, pending] = useActionState<PitchingState, FormData>(savePitching, { message: null });
   const [rows, setRows] = useState<PitchingRowInput[]>(initial);
   const set = (i: number, patch: Partial<PitchingRowInput>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -90,7 +100,7 @@ export function PitchingForm({ gameId, members, initial }: { gameId: string; mem
           ＋ 投手を追加
         </button>
       )}
-      <p className="text-xs text-slate-500">投げた人はその試合の参加者から選びます。防御率は 自責点 × 7 ÷ 投球回 で計算します。</p>
+      <p className="text-xs text-slate-500">投げた人はその試合の参加者から選びます。防御率は 自責点 × {eraInnings} ÷ 投球回 で計算します。</p>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {state.message && (

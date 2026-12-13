@@ -11,11 +11,20 @@ export type ScheduleInfo = {
 };
 
 // 試合予定の情報(集合・開始・場所・ユニフォーム・ベース持参)。入っている項目だけ出す
-export function GameScheduleInfo({ info, className = "" }: { info: ScheduleInfo; className?: string }) {
+// times: 設定の試合の長さ・集合の分(なければ既定値)
+export function GameScheduleInfo({
+  info,
+  className = "",
+  times = {},
+}: {
+  info: ScheduleInfo;
+  className?: string;
+  times?: { gameMinutes?: number; meetBeforeMinutes?: number };
+}) {
   const rows = [
-    // 集合時間が未入力なら、開始の50分前
-    ["集合", formatTime(info.meetTime ?? (info.startTime ? defaultMeetTime(info.startTime) : null))],
-    ["時間", formatGameTime(info.startTime)],
+    // 集合時間が未入力なら、開始の(設定の分)前
+    ["集合", formatTime(info.meetTime ?? (info.startTime ? defaultMeetTime(info.startTime, times.meetBeforeMinutes) : null))],
+    ["時間", formatGameTime(info.startTime, times.gameMinutes)],
     ["場所", info.venue],
     ["ユニフォーム", info.uniform],
     ["ベース持参", info.bringBases === null ? null : info.bringBases ? "必要" : "不要"],

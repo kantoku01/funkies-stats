@@ -7,11 +7,11 @@ const input = "block min-h-11 w-full rounded-md border border-slate-300 bg-white
 const initial: EditorActionState = { message: null };
 
 // 追加・再発行したときに、本人へ送る文面(仮のパスワード付き)。この画面を離れると二度と出ない
-function PasswordNotice({ email, password }: { email: string; password: string }) {
+function PasswordNotice({ email, password, teamName }: { email: string; password: string; teamName: string }) {
   const [copied, setCopied] = useState(false);
   const loginUrl = typeof window === "undefined" ? "/login" : `${window.location.origin}/login`;
   const text = [
-    "ファンキーズアプリの編集者に登録しました。",
+    `${teamName}アプリの編集者に登録しました。`,
     `ログイン: ${loginUrl}`,
     `メールアドレス: ${email}`,
     `仮のパスワード: ${password}`,
@@ -49,7 +49,7 @@ function PasswordNotice({ email, password }: { email: string; password: string }
   );
 }
 
-export function AddEditorForm() {
+export function AddEditorForm({ teamName }: { teamName: string }) {
   const [state, action, pending] = useActionState(addEditor, initial);
   return (
     <div className="space-y-3">
@@ -62,7 +62,7 @@ export function AddEditorForm() {
         {state.message && <p className="text-sm text-red-700">{state.message}</p>}
         <p className="text-xs text-slate-500">すでにログイン用のアカウントがある人は、仮のパスワードを出し直して編集者にします。</p>
       </form>
-      {state.ok && state.email && state.password && <PasswordNotice email={state.email} password={state.password} />}
+      {state.ok && state.email && state.password && <PasswordNotice email={state.email} password={state.password} teamName={teamName} />}
     </div>
   );
 }
@@ -73,7 +73,9 @@ export function EditorRow({
   email,
   lastSignIn,
   isMe,
+  teamName,
 }: {
+  teamName: string;
   userId: string;
   displayName: string;
   email: string;
@@ -124,7 +126,7 @@ export function EditorRow({
       )}
       {resetState.message && <p className="text-sm text-red-700">{resetState.message}</p>}
       {removeState.message && <p className="text-sm text-red-700">{removeState.message}</p>}
-      {resetState.ok && resetState.password && <PasswordNotice email={email} password={resetState.password} />}
+      {resetState.ok && resetState.password && <PasswordNotice email={email} password={resetState.password} teamName={teamName} />}
     </li>
   );
 }

@@ -34,3 +34,10 @@ describe("投手成績", () => {
     expect([a, c, b].sort(byEra)).toEqual([b, a, c]);
   });
 });
+
+describe("基準イニングの設定", () => {
+  test("9イニングにすると 自責点 × 9 ÷ 投球回", async () => {
+    const { formatEra } = await import("./pitching");
+    expect(formatEra({ outs: 21, earnedRuns: 2 }, 9)).toBe("2.57");
+  });
+});

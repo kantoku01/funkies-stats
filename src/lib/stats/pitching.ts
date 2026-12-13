@@ -1,6 +1,6 @@
 import { formatRate, ratio } from "./ratio";
 
-// 投手成績。防御率は 7イニング基準(草野球の試合の長さ): 自責点 × 7 ÷ 投球回
+// 投手成績。防御率は 設定の基準イニング(ふつう7。草野球の試合の長さ): 自責点 × 基準イニング ÷ 投球回
 export const ERA_INNINGS = 7;
 
 export type PitchingDecision = "win" | "loss" | "save";
@@ -39,15 +39,15 @@ export function formatInnings(outs: number): string {
 }
 
 // 防御率(並べ替え用の数値)。投球回0は、自責点があれば無限大、なければ null(表示は「−」)
-export function eraValue(t: Pick<PitchingTotals, "outs" | "earnedRuns">): number | null {
+export function eraValue(t: Pick<PitchingTotals, "outs" | "earnedRuns">, innings = ERA_INNINGS): number | null {
   if (t.outs === 0) return t.earnedRuns > 0 ? Number.POSITIVE_INFINITY : null;
-  return (t.earnedRuns * ERA_INNINGS * 3) / t.outs;
+  return (t.earnedRuns * innings * 3) / t.outs;
 }
 
 // 防御率の表示: 小数第2位まで四捨五入(整数演算で誤差なし)。"2.33" / "0.00" / "∞" / "−"
-export function formatEra(t: Pick<PitchingTotals, "outs" | "earnedRuns">): string {
+export function formatEra(t: Pick<PitchingTotals, "outs" | "earnedRuns">, innings = ERA_INNINGS): string {
   if (t.outs === 0) return t.earnedRuns > 0 ? "∞" : "−";
-  const num = t.earnedRuns * ERA_INNINGS * 3 * 100;
+  const num = t.earnedRuns * innings * 3 * 100;
   const hundredths = Math.floor((num * 2 + t.outs) / (2 * t.outs));
   return `${Math.floor(hundredths / 100)}.${String(hundredths % 100).padStart(2, "0")}`;
 }

@@ -7,6 +7,7 @@ import { LeaderboardTable } from "@/components/leaderboard/leaderboard-table";
 import { filterSummary, GameFilterTabs } from "@/components/game-filter-tabs";
 import { SeasonTabs } from "@/components/season-tabs";
 import { getSeasonPitching } from "@/lib/data/pitching";
+import { getTeamSettings } from "@/lib/data/settings";
 import { getSeasons, getSeasonStats, getSeasonTournaments } from "@/lib/data/stats";
 import { parseGameFilter } from "@/lib/games/type-label";
 import { formatQualifyingPa } from "@/lib/stats";
@@ -115,9 +116,9 @@ async function SeasonStatsView({ searchParams }: { searchParams: PageProps<"/sta
   );
 }
 
-// 投手成績: 投げた人だけ、防御率の良い順(防御率 = 自責点 × 7 ÷ 投球回)
+// 投手成績: 投げた人だけ、防御率の良い順(防御率 = 自責点 × 基準イニング ÷ 投球回)
 async function PitchingTable({ season, filterKey }: { season: number; filterKey: string }) {
-  const rows = await getSeasonPitching(season, filterKey);
+  const [rows, { eraInnings }] = await Promise.all([getSeasonPitching(season, filterKey), getTeamSettings()]);
   if (rows.length === 0) return <p className="text-sm text-slate-600">投手成績はまだ入力されていません。</p>;
   return (
     <>
@@ -144,7 +145,7 @@ async function PitchingTable({ season, filterKey }: { season: number; filterKey:
                     <span className="font-medium">{r.name}</span>
                   </Link>
                 </th>
-                <td className="px-2 py-1.5 text-center font-bold tabular-nums">{formatEra(r)}</td>
+                <td className="px-2 py-1.5 text-center font-bold tabular-nums">{formatEra(r, eraInnings)}</td>
                 <td className="px-2 py-1.5 text-center tabular-nums">{r.appearances}</td>
                 <td className="px-2 py-1.5 text-center tabular-nums">{formatInnings(r.outs)}</td>
                 <td className="px-2 py-1.5 text-center tabular-nums">{r.earnedRuns}</td>
@@ -155,7 +156,9 @@ async function PitchingTable({ season, filterKey }: { season: number; filterKey:
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-slate-500">防御率 = 自責点 × 7 ÷ 投球回(7イニング基準)。アプリで入力した試合のみ。</p>
+      <p className="text-xs text-slate-500">
+        防御率 = 自責点 × {eraInnings} ÷ 投球回({eraInnings}イニング基準)。アプリで入力した試合のみ。
+      </p>
     </>
   );
 }

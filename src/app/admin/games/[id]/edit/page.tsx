@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { updateGame } from "../../actions";
 import { GameForm } from "../../game-form";
 import { getTournamentsForAdmin, getVenuesForAdmin } from "@/lib/data/games";
+import { getTeamSettings } from "@/lib/data/settings";
 import { createClient } from "@/lib/supabase/server";
 import { loadGame } from "../../load-game";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "試合の編集" };
 export default async function EditGamePage({ params, searchParams }: PageProps<"/admin/games/[id]/edit">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  const [g, tournaments, venues, { data: members }, { data: costs }] = await Promise.all([
+  const [g, tournaments, venues, { data: members }, { data: costs }, settings] = await Promise.all([
     loadGame(id),
     getTournamentsForAdmin(),
     getVenuesForAdmin(),
@@ -20,6 +21,7 @@ export default async function EditGamePage({ params, searchParams }: PageProps<"
       .select("id, item, amount, opponent_share, payer, player_id, memo")
       .eq("game_id", id)
       .order("created_at"),
+    getTeamSettings(),
   ]);
   // 今ある当日のお金を、同じ画面で直せる形に
   const costRows = (costs ?? []).map((c) => ({
@@ -40,6 +42,9 @@ export default async function EditGamePage({ params, searchParams }: PageProps<"
         initialStatus={g.status}
         tournaments={tournaments}
         venues={venues}
+        uniformColors={settings.uniformColors}
+        teamName={settings.teamName}
+        meetBeforeMinutes={settings.meetBeforeMinutes}
         // 当日のお金を立て替える人の候補: 在籍中の選手とマネージャー(退団した人も、もう立て替えている人なら残す)
         costMembers={(members ?? [])
           .filter((m) => m.left_on === null || costs?.some((c) => c.player_id === m.id))

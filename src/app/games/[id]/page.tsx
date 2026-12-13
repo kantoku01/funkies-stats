@@ -13,6 +13,7 @@ import { getGameDetail, type GameDetail } from "@/lib/data/detail";
 import { getGameCosts } from "@/lib/data/games";
 import { getGamePitching } from "@/lib/data/pitching";
 import { getScheduleMonth } from "@/lib/data/schedule";
+import { getTeamSettings } from "@/lib/data/settings";
 import { formatGameDate } from "@/lib/format";
 import { costLines, costText, ourShare, payerText } from "@/lib/games/costs";
 import { buildLineMessage, shortNames } from "@/lib/games/line-message";
@@ -37,7 +38,7 @@ export default function GameDetailPage({ params }: PageProps<"/games/[id]">) {
 async function GameDetailView({ params }: { params: PageProps<"/games/[id]">["params"] }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const g = await getGameDetail(id);
+  const [g, settings] = await Promise.all([getGameDetail(id), getTeamSettings()]);
   if (!g) notFound();
 
   const maxPa = Math.max(0, ...g.lines.map((l) => l.entries.length));
@@ -84,7 +85,7 @@ async function GameDetailView({ params }: { params: PageProps<"/games/[id]">["pa
           <ResultEntryLink gameId={g.id} status={g.status} />
         </EditorOnly>
       )}
-      <GameScheduleInfo info={g.schedule} className="rounded-md border border-slate-200 bg-white p-3" />
+      <GameScheduleInfo info={g.schedule} times={settings} className="rounded-md border border-slate-200 bg-white p-3" />
       <Suspense fallback={null}>
         <GameCosts game={g} />
       </Suspense>
@@ -262,7 +263,7 @@ async function GameAttendance({ game: g }: { game: GameDetail }) {
   const yesPlayers = yes.filter((m) => m.kind === "regular").length;
 
   // 試合前日の LINE の文面(○と△の人。名前は名字だけ、同じ名字はチーム全員で見分ける)
-  const costs = await getGameCosts(g.id);
+  const [costs, settings] = await Promise.all([getGameCosts(g.id), getTeamSettings()]);
   const names = shortNames(members.map((m) => ({ id: m.id, fullName: m.name })));
   const message = buildLineMessage(
     {
@@ -283,6 +284,7 @@ async function GameAttendance({ game: g }: { game: GameDetail }) {
       .map((m) => ({ id: m.id, fullName: m.name, kind: m.kind, carpool: m.carpool })),
     names,
     costLines(costs, (id) => names.get(id) ?? null),
+    settings,
   );
 
   return (

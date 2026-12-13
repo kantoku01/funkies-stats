@@ -85,3 +85,11 @@ describe("開く月", () => {
     expect(monthToOpen("2026-12-28", ["2026-12-20"])).toEqual({ year: 2027, month: 1 });
   });
 });
+
+describe("出欠を取る曜日", () => {
+  test("土曜にした月の予定日", async () => {
+    const { scheduleDays, weekdaysOf } = await import("./month");
+    expect(weekdaysOf({ year: 2026, month: 11 }, 6)).toEqual(["2026-11-07", "2026-11-14", "2026-11-21", "2026-11-28"]);
+    expect(scheduleDays({ year: 2026, month: 11 }, ["2026-11-03"], 6)[0]).toBe("2026-11-03");
+  });
+});

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 // 編集メニュー
 const menu = [
+  { label: "設定(チーム名・ロゴ・試合・曜日など)", href: "/admin/settings", step: null },
   { label: "試合を追加", href: "/admin/games/new", step: null },
   { label: "試合一覧(編集・参加者登録・打撃入力)", href: "/games", step: null },
   { label: "選手管理(背番号)", href: "/admin/players", step: null },

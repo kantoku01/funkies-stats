@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { GameResult, GameStage, GameStatus, GameType } from "@/types/database";
 
 export type GameFormValues = {
@@ -84,23 +85,23 @@ export function formatTime(t: string | null): string {
   return `${Number(h)}:${m}`;
 }
 
-// 集合は基本、試合開始の50分前。"13:00" / "13:00:00" → "12:10"
-export const MEET_BEFORE_MINUTES = 50;
-export function defaultMeetTime(start: string): string {
+// "13:00" に分を足す(引く)。日をまたいだら 0〜23時に回す。"HH:MM" で返す
+function shiftTime(start: string, minutes: number): string {
   const [h, m] = start.split(":").map(Number);
-  const t = (h * 60 + m - MEET_BEFORE_MINUTES + 24 * 60) % (24 * 60);
+  const t = (((h * 60 + m + minutes) % 1440) + 1440) % 1440;
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
-// ユニフォームは青か黒(未定なら空)
-export const UNIFORM_COLORS = ["青", "黒"] as const;
+// 集合の既定は、試合開始の「設定の分」前(ふつう50分前)。"13:00" / "13:00:00" → "12:10"
+export const MEET_BEFORE_MINUTES = DEFAULT_SETTINGS.meetBeforeMinutes;
+export function defaultMeetTime(start: string, beforeMinutes = MEET_BEFORE_MINUTES): string {
+  return shiftTime(start, -beforeMinutes);
+}
 
-// 試合はすべて2時間。開始時間から「13:00〜15:00」を作る
-export const GAME_HOURS = 2;
-export function formatGameTime(start: string | null): string {
+// 試合の長さは設定の分(ふつう2時間)。開始時間から「13:00〜15:00」を作る
+export function formatGameTime(start: string | null, gameMinutes = DEFAULT_SETTINGS.gameMinutes): string {
   if (!start) return "";
-  const [h, m] = start.split(":");
-  return `${formatTime(start)}〜${(Number(h) + GAME_HOURS) % 24}:${m}`;
+  return `${formatTime(start)}〜${formatTime(shiftTime(start, gameMinutes))}`;
 }
 
 // 大会名には年度を付ける(「スカイカップ」→「2026スカイカップ」)。付いていればそのまま
@@ -117,7 +118,12 @@ export function resultFromScores(team: string, opponent: string): GameResult | n
   return t > o ? "win" : t < o ? "lose" : "draw";
 }
 
-export function parseGameForm(formData: FormData): ParsedGameForm {
+// options: 設定のユニフォームの色・集合の分(なければ既定値)
+export function parseGameForm(
+  formData: FormData,
+  options: { uniformColors?: string[]; meetBeforeMinutes?: number } = {},
+): ParsedGameForm {
+  const uniformColors = options.uniformColors ?? DEFAULT_SETTINGS.uniformColors;
   const str = (key: string) => String(formData.get(key) ?? "").trim();
   const resultRaw = str("result");
   const bases = str("bringBases");
@@ -169,7 +175,9 @@ export function parseGameForm(formData: FormData): ParsedGameForm {
   if (values.venueMapUrl && (!/^https?:\/\/\S+$/.test(values.venueMapUrl) || values.venueMapUrl.length > 500)) {
     errors.venueMapUrl = "Google マップの URL(https:// で始まるもの)を貼り付けてください。";
   }
-  if (values.uniform !== "" && !(UNIFORM_COLORS as readonly string[]).includes(values.uniform)) errors.uniform = "ユニフォームは青か黒を選んでください。";
+  if (values.uniform !== "" && !uniformColors.includes(values.uniform)) {
+    errors.uniform = `ユニフォームは${uniformColors.join("・")}から選んでください。`;
+  }
 
   if (values.memo.length > 200) errors.memo = "メモは200文字以内で入力してください。";
 
@@ -196,11 +204,11 @@ export function parseGameForm(formData: FormData): ParsedGameForm {
     record: {
       status: values.status,
       start_time: values.startTime ? normalizeTime(values.startTime) : null,
-      // 集合時間が空なら開始の50分前
+      // 集合時間が空なら開始の(設定の分)前
       meet_time: values.meetTime
         ? normalizeTime(values.meetTime)
         : values.startTime
-          ? defaultMeetTime(normalizeTime(values.startTime))
+          ? defaultMeetTime(normalizeTime(values.startTime), options.meetBeforeMinutes)
           : null,
       venue: values.venue || null,
       venue_map_url: values.venueMapUrl || null,

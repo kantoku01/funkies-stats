@@ -1,16 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { SiteHeader } from "@/components/site-header";
+import { getTeamSettings } from "@/lib/data/settings";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: {
-    default: "ファンキーズ打撃成績",
-    template: "%s | ファンキーズ打撃成績",
-  },
-  description: "ファンキーズの試合ごとの打席結果とシーズン打撃成績",
-  appleWebApp: { title: "ファンキーズ成績", capable: true, statusBarStyle: "default" },
-};
+// タイトルのチーム名は設定から
+export async function generateMetadata(): Promise<Metadata> {
+  const { teamName } = await getTeamSettings();
+  return {
+    title: {
+      default: `${teamName}打撃成績`,
+      template: `%s | ${teamName}打撃成績`,
+    },
+    description: `${teamName}の試合ごとの打席結果とシーズン打撃成績`,
+    appleWebApp: { title: `${teamName}成績`, capable: true, statusBarStyle: "default" },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

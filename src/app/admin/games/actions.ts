@@ -8,6 +8,7 @@ import { STATS_TAG } from "@/lib/data/stats";
 import { parseGameForm, tournamentNameWithYear, type GameFormErrors, type GameFormValues, type TournamentChoice } from "@/lib/games/form";
 import { planParticipants } from "@/lib/games/participants";
 import { LEDGER_TAG } from "@/lib/data/ledger";
+import { getTeamSettings } from "@/lib/data/settings";
 import { parseCostRows } from "@/lib/games/costs";
 import { SETTLED_MESSAGE, saveGameCostRecord } from "@/lib/games/costs-server";
 import { parseActivityNote } from "@/lib/schedule/month";
@@ -38,7 +39,8 @@ async function resolveTournament(choice: TournamentChoice, gameDate: string): Pr
 
 export async function createGame(_prev: GameFormState, formData: FormData): Promise<GameFormState> {
   await requireEditor("/admin/games/new");
-  const parsed = parseGameForm(formData);
+  const settings = await getTeamSettings();
+  const parsed = parseGameForm(formData, settings);
   if (!parsed.ok) return { values: parsed.values, errors: parsed.errors, message: null };
 
   const costs = parseCostRows(parsed.values.costs ?? "");
@@ -77,7 +79,8 @@ export async function createGame(_prev: GameFormState, formData: FormData): Prom
 export async function updateGame(_prev: GameFormState, formData: FormData): Promise<GameFormState> {
   const id = String(formData.get("id") ?? "");
   await requireEditor(`/admin/games/${id}/edit`);
-  const parsed = parseGameForm(formData);
+  const settings = await getTeamSettings();
+  const parsed = parseGameForm(formData, settings);
   if (!parsed.ok) return { values: parsed.values, errors: parsed.errors, message: null };
   if (!UUID.test(id)) return { values: parsed.values, errors: {}, message: "試合が見つかりません。" };
 

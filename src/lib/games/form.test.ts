@@ -162,7 +162,7 @@ describe("集合時間とユニフォーム", () => {
   test("ユニフォームは青か黒", () => {
     expect(parseGameForm(fd({ status: "scheduled", gameDate: "2026-11-01", uniform: "青" })).ok).toBe(true);
     const r = parseGameForm(fd({ status: "scheduled", gameDate: "2026-11-01", uniform: "赤" }));
-    expect(r.ok || r.errors.uniform).toBe("ユニフォームは青か黒を選んでください。");
+    expect(r.ok || r.errors.uniform).toBe("ユニフォームは青・黒から選んでください。");
   });
 });
 
