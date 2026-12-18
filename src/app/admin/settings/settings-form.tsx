@@ -168,7 +168,7 @@ export function LogoForm({ logoUrl }: { logoUrl: string | null }) {
       <div className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={logoUrl ?? "/logo.png"} alt="今のロゴ" className="size-16 rounded-lg border border-slate-200 object-cover" />
-        <p className="text-xs text-slate-500">画面左上に出ます。正方形の PNG・JPEG・WebP(2MB まで)がきれいに出ます。</p>
+        <p className="text-xs text-slate-500">画面左上と、ホーム画面に追加したときのアイコンに出ます。正方形の PNG・JPEG・WebP(2MB まで)がきれいに出ます。</p>
       </div>
       <form action={upAction} className="flex items-center gap-2">
         <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required className="min-w-0 flex-1 text-sm" />

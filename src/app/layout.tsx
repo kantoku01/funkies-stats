@@ -8,8 +8,10 @@ import "./globals.css";
 
 // タイトルのチーム名は設定から
 export async function generateMetadata(): Promise<Metadata> {
-  const { teamName } = await getTeamSettings();
+  const { teamName, logoUrl } = await getTeamSettings();
   return {
+    // アイコンはアップロードしたロゴ(なければ最初のロゴ)
+    icons: { icon: logoUrl ?? "/icon.png", apple: logoUrl ?? "/apple-icon.png" },
     title: {
       default: `${teamName}打撃成績`,
       template: `%s | ${teamName}打撃成績`,
