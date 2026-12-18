@@ -1,3 +1,4 @@
+import { getTeamSettings } from "@/lib/data/settings";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getLedgerFormOptions } from "@/lib/data/ledger";
@@ -17,6 +18,7 @@ export default async function NewLedgerEntryPage({ searchParams }: PageProps<"/a
     <section className="space-y-4">
       <h1 className="text-xl font-bold">入出金を追加</h1>
       <LedgerForm
+        seasonRules={(await getTeamSettings()).seasonRules}
         action={createLedgerEntry}
         players={players}
         games={games}

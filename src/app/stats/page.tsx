@@ -11,6 +11,7 @@ import { getTeamSettings } from "@/lib/data/settings";
 import { getSeasons, getSeasonStats, getSeasonTournaments } from "@/lib/data/stats";
 import { parseGameFilter } from "@/lib/games/type-label";
 import { formatQualifyingPa } from "@/lib/stats";
+import { getGameTypes } from "@/lib/data/game-types";
 import { formatEra, formatInnings, formatRecord, formatWinPct } from "@/lib/stats/pitching";
 
 export const metadata: Metadata = { title: "成績一覧" };
@@ -53,11 +54,18 @@ async function SeasonStatsView({ searchParams }: { searchParams: PageProps<"/sta
 
   const filter = parseGameFilter(params.type);
   const pitching = params.view === "pitching";
-  const [stats, tournaments] = await Promise.all([getSeasonStats(season, filter.key), getSeasonTournaments(season)]);
+  const [stats, tournaments, allTypes, settings] = await Promise.all([
+    getSeasonStats(season, filter.key),
+    getSeasonTournaments(season),
+    getGameTypes(),
+    getTeamSettings(),
+  ]);
+  // 成績の絞り込みは「成績に含める」種類だけ
+  const types = allTypes.filter((t) => t.inStats);
   // 打撃 / 投手の切り替えは、シーズンと絞り込みを保ったまま
   const viewQuery = pitching ? "&view=pitching" : "";
   const typeQuery = (key: string) => (key === "all" ? "" : `&type=${key}`) + viewQuery;
-  const summary = filterSummary(filter.key, stats.team, tournaments);
+  const summary = filterSummary(filter.key, stats.team, tournaments, types);
   const groups: LeaderboardGroup[] = [
     { key: "qualified", label: null, rows: stats.qualified.map((p) => toRow(p, stats.numbers[p.playerId])) },
     { key: "unqualified", label: "規定未達", rows: stats.unqualified.map((p) => toRow(p, stats.numbers[p.playerId])) },
@@ -91,7 +99,7 @@ async function SeasonStatsView({ searchParams }: { searchParams: PageProps<"/sta
         ))}
       </nav>
 
-      <GameFilterTabs current={filter.key} tournaments={tournaments} href={(k) => `/stats?season=${season}${typeQuery(k)}`} />
+      <GameFilterTabs current={filter.key} types={types} tournaments={tournaments} href={(k) => `/stats?season=${season}${typeQuery(k)}`} />
       {summary && (
         <p className="text-sm">
           <span className="font-bold">{summary}</span>
@@ -104,7 +112,7 @@ async function SeasonStatsView({ searchParams }: { searchParams: PageProps<"/sta
         <>
           <p className="flex gap-4 text-sm text-slate-600">
             {formatAsOf(stats.asOf) && <span>{formatAsOf(stats.asOf)}</span>}
-            <span>規定打席 {formatQualifyingPa(stats.team.games)}</span>
+            <span>規定打席 {formatQualifyingPa(stats.team.games, settings.qualifyPaTenths)}</span>
           </p>
 
           <LeaderboardTable groups={groups} team={toTeamRow(t, stats.team.games)} season={season} />

@@ -26,6 +26,7 @@ const game = {
   stage: "league" as const,
   round_label: null,
   tournament: { name: "2026スカイカップ 冬の陣" },
+  type: { name: "公式戦", has_tournament: true },
 };
 
 describe("buildScheduleMessage", () => {

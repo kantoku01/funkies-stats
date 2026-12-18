@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { GameResultBadge } from "@/components/game-result-badge";
 import { PaChip } from "@/components/pa-chips";
 import { GameFilterTabs } from "@/components/game-filter-tabs";
+import { getGameTypes } from "@/lib/data/game-types";
 import { SeasonTabs } from "@/components/season-tabs";
 import { battingSummary } from "@/lib/batting/entry";
 import { getPlayerPage } from "@/lib/data/detail";
@@ -45,6 +46,7 @@ async function PlayerView({
   const filter = parseGameFilter(query.type);
   const [stats, tournaments] =
     season === null ? [null, []] : await Promise.all([getSeasonStats(season, filter.key), getSeasonTournaments(season)]);
+  const types = (await getGameTypes()).filter((t) => t.inStats);
   const games = page.games.filter((g) => matchesFilter({ game_type: g.gameType, tournament_id: g.tournamentId }, filter));
   const typeQuery = (key: string) => (key === "all" ? "" : `&type=${key}`);
   const line = stats && [...stats.qualified, ...stats.unqualified, ...stats.guests].find((p) => p.playerId === id);
@@ -67,7 +69,7 @@ async function PlayerView({
         <SeasonTabs seasons={page.seasons} current={season} href={(s) => `/players/${id}?season=${s}`} />
       )}
       {season !== null && page.player.kind !== "manager" && (
-        <GameFilterTabs current={filter.key} tournaments={tournaments} href={(k) => `/players/${id}?season=${season}${typeQuery(k)}`} />
+        <GameFilterTabs current={filter.key} types={types} tournaments={tournaments} href={(k) => `/players/${id}?season=${season}${typeQuery(k)}`} />
       )}
 
       {!line ? (

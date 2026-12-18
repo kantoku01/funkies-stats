@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
 import { getPlayersForAdmin } from "@/lib/data/players";
-import { currentYearInJapan } from "@/lib/season";
+import { getTeamSettings } from "@/lib/data/settings";
+import { seasonRange } from "@/lib/season";
 import { resolveNumber } from "@/lib/stats";
-import { getEditableSeasons, pickSeason } from "./season";
+import { getEditableSeasons, pickSeason, thisSeason } from "./season";
 
 export const metadata: Metadata = { title: "選手管理" };
 
@@ -15,11 +16,10 @@ export default async function PlayersPage({ searchParams }: PageProps<"/admin/pl
   await connection(); // 今日の日付を使うので、リクエストごとに描画する
   const now = new Date();
   const seasons = await getEditableSeasons(now);
-  const season = pickSeason(params.season, seasons, currentYearInJapan(now));
+  const season = pickSeason(params.season, seasons, await thisSeason(now));
   const { players, numbers } = await getPlayersForAdmin();
 
-  const start = `${season}-01-01`;
-  const end = `${season}-12-31`;
+  const { start, end } = seasonRange(season, (await getTeamSettings()).seasonRules);
   const inTerm = (p: Player) => (p.joined_on ?? "") <= end && (p.left_on === null || p.left_on >= start);
   const enrolled = (p: Player) => p.kind === "regular" && inTerm(p);
   const managers = players.filter((p) => p.kind === "manager" && inTerm(p));

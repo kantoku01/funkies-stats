@@ -16,8 +16,9 @@ describe("parsePlayerForm", () => {
     });
   });
 
-  test("配車はグループA / B / 個別だけ。マネージャーも持てて、助っ人は持たない", () => {
-    expect(parsePlayerForm(fd({ fullName: "a", kind: "regular", joinedOn: "2026-01-01", carpoolGroup: "C" })).values.carpoolGroup).toBe("");
+  test("配車はグループの枠 A〜E / 個別だけ。マネージャーも持てて、助っ人は持たない", () => {
+    expect(parsePlayerForm(fd({ fullName: "a", kind: "regular", joinedOn: "2026-01-01", carpoolGroup: "C" })).values.carpoolGroup).toBe("C");
+    expect(parsePlayerForm(fd({ fullName: "a", kind: "regular", joinedOn: "2026-01-01", carpoolGroup: "F" })).values.carpoolGroup).toBe("");
     expect(parsePlayerForm(fd({ fullName: "a", kind: "manager", joinedOn: "2026-01-01", carpoolGroup: "A" })).values.carpoolGroup).toBe("A");
     expect(parsePlayerForm(fd({ fullName: "a", kind: "guest", carpoolGroup: "A" })).values.carpoolGroup).toBe("");
   });

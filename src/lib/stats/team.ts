@@ -29,17 +29,17 @@ export function teamRecord(baseline: TeamBaselineInput | null, games: { result: 
   };
 }
 
-// 規定打席 = チーム試合数 × 1.2。小数の誤差を避けるため10倍の整数で持つ
-export function qualifyingPaTimes10(teamGames: number): number {
-  return teamGames * 12;
+// 規定打席 = チーム試合数 × 係数(設定。既定 1.2)。小数の誤差を避けるため10倍の整数で持つ
+export function qualifyingPaTimes10(teamGames: number, tenths = 12): number {
+  return teamGames * tenths;
 }
 
-export function isQualified(pa: number, teamGames: number): boolean {
-  return pa * 10 >= qualifyingPaTimes10(teamGames);
+export function isQualified(pa: number, teamGames: number, tenths = 12): boolean {
+  return pa * 10 >= qualifyingPaTimes10(teamGames, tenths);
 }
 
 // 表示用(36 / 37.2)
-export function formatQualifyingPa(teamGames: number): string {
-  const t = qualifyingPaTimes10(teamGames);
+export function formatQualifyingPa(teamGames: number, tenths = 12): string {
+  const t = qualifyingPaTimes10(teamGames, tenths);
   return t % 10 === 0 ? String(t / 10) : (t / 10).toFixed(1);
 }

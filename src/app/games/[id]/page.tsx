@@ -15,7 +15,8 @@ import { getGamePitching } from "@/lib/data/pitching";
 import { getScheduleMonth } from "@/lib/data/schedule";
 import { getTeamSettings } from "@/lib/data/settings";
 import { formatGameDate } from "@/lib/format";
-import { costLines, costText, ourShare, payerText } from "@/lib/games/costs";
+import { costLines, costText, isReceive, payerText, signedShare } from "@/lib/games/costs";
+import { getCostItems } from "@/lib/data/game-types";
 import { buildLineMessage, shortNames } from "@/lib/games/line-message";
 import { formatYen } from "@/lib/ledger/categories";
 import { ANSWER_MARK, countsAsAttending, parseMonth } from "@/lib/schedule/month";
@@ -263,7 +264,7 @@ async function GameAttendance({ game: g }: { game: GameDetail }) {
   const yesPlayers = yes.filter((m) => m.kind === "regular").length;
 
   // 試合前日の LINE の文面(○と△の人。名前は名字だけ、同じ名字はチーム全員で見分ける)
-  const [costs, settings] = await Promise.all([getGameCosts(g.id), getTeamSettings()]);
+  const [costs, settings, costItems] = await Promise.all([getGameCosts(g.id), getTeamSettings(), getCostItems()]);
   const names = shortNames(members.map((m) => ({ id: m.id, fullName: m.name })));
   const message = buildLineMessage(
     {
@@ -283,7 +284,7 @@ async function GameAttendance({ game: g }: { game: GameDetail }) {
       .filter((m) => countsAsAttending(answerOf(m.id)?.answer))
       .map((m) => ({ id: m.id, fullName: m.name, kind: m.kind, carpool: m.carpool })),
     names,
-    costLines(costs, (id) => names.get(id) ?? null),
+    costLines(costs, (id) => names.get(id) ?? null, costItems),
     settings,
   );
 
@@ -334,16 +335,20 @@ async function GameAttendance({ game: g }: { game: GameDetail }) {
 
 // 当日のお金(誰でも見られる)。編集者はここで足す・直す・払う人を決める
 async function GameCosts({ game: g }: { game: GameDetail }) {
-  const [costs, { members }] = await Promise.all([getGameCosts(g.id), getScheduleMonth(parseMonth(g.gameDate.slice(0, 7))!)]);
+  const [costs, { members }, items] = await Promise.all([
+    getGameCosts(g.id),
+    getScheduleMonth(parseMonth(g.gameDate.slice(0, 7))!),
+    getCostItems(),
+  ]);
   const active = members
     .filter((m) => m.joinedOn <= g.gameDate && (m.leftOn === null || m.leftOn >= g.gameDate))
     .map((m) => ({ id: m.id, name: m.name }));
   const nameOf = (id: string | null) => (id ? (members.find((m) => m.id === id)?.name ?? null) : null);
-  const total = costs.reduce((s, c) => s + ourShare(c), 0);
+  const total = costs.reduce((s, c) => s + signedShare(c, items), 0);
   if (costs.length === 0) {
     return (
       <EditorOnly>
-        <AddCost gameId={g.id} members={active} />
+        <AddCost gameId={g.id} members={active} items={items} />
       </EditorOnly>
     );
   }
@@ -354,18 +359,20 @@ async function GameCosts({ game: g }: { game: GameDetail }) {
         {costs.map((c) => (
           <li key={c.id} className="py-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="font-medium">{costText(c)}</span>
-              <span className={`text-sm ${c.payer === "undecided" ? "text-amber-700" : "text-slate-600"}`}>{payerText(c, nameOf(c.player_id))}</span>
+              <span className="font-medium">{costText(c, items)}</span>
+              {!isReceive(items, c.item) && (
+                <span className={`text-sm ${c.payer === "undecided" ? "text-amber-700" : "text-slate-600"}`}>{payerText(c, nameOf(c.player_id))}</span>
+              )}
             </div>
             <EditorOnly>
-              <CostRowEditor gameId={g.id} members={active} cost={c} />
+              <CostRowEditor gameId={g.id} members={active} items={items} cost={c} />
             </EditorOnly>
           </li>
         ))}
       </ul>
       <p className="text-right text-sm font-bold">こちらの負担 合計 {formatYen(total)}</p>
       <EditorOnly>
-        <AddCost gameId={g.id} members={active} />
+        <AddCost gameId={g.id} members={active} items={items} />
       </EditorOnly>
     </div>
   );

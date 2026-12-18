@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from "@/lib/settings";
+import type { GameTypeDef } from "@/lib/games/type-label";
 import type { GameResult, GameStage, GameStatus, GameType } from "@/types/database";
 
 export type GameFormValues = {
@@ -118,11 +119,18 @@ export function resultFromScores(team: string, opponent: string): GameResult | n
   return t > o ? "win" : t < o ? "lose" : "draw";
 }
 
-// options: 設定のユニフォームの色・集合の分(なければ既定値)
+// 設定がないとき(テストなど)の試合の種類
+const FALLBACK_TYPES: GameTypeDef[] = [
+  { id: "official", name: "公式戦", hasTournament: true, inStats: true, hidden: false },
+  { id: "open", name: "オープン戦", hasTournament: false, inStats: true, hidden: false },
+];
+
+// options: 設定のユニフォームの色・集合の分・試合の種類(なければ既定値)
 export function parseGameForm(
   formData: FormData,
-  options: { uniformColors?: string[]; meetBeforeMinutes?: number } = {},
+  options: { uniformColors?: string[]; meetBeforeMinutes?: number; gameTypes?: GameTypeDef[] } = {},
 ): ParsedGameForm {
+  const gameTypes = options.gameTypes ?? FALLBACK_TYPES;
   const uniformColors = options.uniformColors ?? DEFAULT_SETTINGS.uniformColors;
   const str = (key: string) => String(formData.get(key) ?? "").trim();
   const resultRaw = str("result");
@@ -142,7 +150,7 @@ export function parseGameForm(
     opponentScore: toHalfWidth(str("opponentScore")),
     result: resultRaw === "win" || resultRaw === "lose" || resultRaw === "draw" ? resultRaw : "",
     memo: str("memo"),
-    gameType: str("gameType") === "official" ? "official" : "open",
+    gameType: str("gameType") || "open",
     tournamentId: str("tournamentId"),
     newTournament: str("newTournament").replace(/[\s　]+/g, " "),
     stage: str("stage") === "league" || str("stage") === "knockout" ? (str("stage") as GameStage) : "",
@@ -181,9 +189,12 @@ export function parseGameForm(
 
   if (values.memo.length > 200) errors.memo = "メモは200文字以内で入力してください。";
 
-  // 公式戦は大会と段階が必要。回戦は任意
+  // 大会のある種類(公式戦など)は大会と段階が必要。回戦は任意
+  const type = gameTypes.find((t) => t.id === values.gameType);
+  if (!type) errors.gameType = "試合の種類を選んでください。";
+  const hasTournament = type?.hasTournament ?? false;
   let tournament: TournamentChoice = null;
-  if (values.gameType === "official") {
+  if (hasTournament) {
     if (values.tournamentId === "new") {
       if (!values.newTournament) errors.newTournament = "大会名を入力してください。";
       else if (values.newTournament.length > 60) errors.newTournament = "大会名は60文字以内で入力してください。";
@@ -223,8 +234,8 @@ export function parseGameForm(
       result: completed ? (values.result as GameResult) : null,
       memo: values.memo || null,
       game_type: values.gameType,
-      stage: values.gameType === "official" ? (values.stage as GameStage) : null,
-      round_label: values.gameType === "official" ? values.roundLabel || null : null,
+      stage: hasTournament ? (values.stage as GameStage) : null,
+      round_label: hasTournament ? values.roundLabel || null : null,
     },
     tournament,
   };

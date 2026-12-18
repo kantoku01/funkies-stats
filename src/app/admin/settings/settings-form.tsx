@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
-import { formatMinutes, WEEKDAY_LABEL, type TeamSettings } from "@/lib/settings";
+import { useActionState, useState } from "react";
+import { formatMinutes, formatQualifyRatio, LINE_SECTIONS, WEEKDAY_LABEL, type TeamSettings } from "@/lib/settings";
+import { THEME_COLOR_KEYS, THEME_COLORS } from "@/lib/theme";
 import { resetLogo, saveSettings, uploadLogo, type SettingsState } from "./actions";
 
 const input = "block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-base";
@@ -26,8 +27,19 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function SettingsForm({ settings }: { settings: TeamSettings }) {
+// 年度の区切り: upcomingMonth は次の年度の始まりの月、nextSeason はその年度
+export function SettingsForm({
+  settings,
+  upcomingMonth,
+  nextSeason,
+}: {
+  settings: TeamSettings;
+  upcomingMonth: number;
+  nextSeason: number;
+}) {
   const [state, action, pending] = useActionState(saveSettings, initial);
+  const [month, setMonth] = useState(upcomingMonth);
+  const [theme, setTheme] = useState(settings.themeColor);
   return (
     <form action={action} className="space-y-6">
       <section className="space-y-3">
@@ -53,6 +65,21 @@ export function SettingsForm({ settings }: { settings: TeamSettings }) {
         <Field label="ユニフォームの色" hint="「、」で区切って入れます(例: 青、黒)。試合の入力の選択肢になります。">
           <input name="uniformColors" defaultValue={settings.uniformColors.join("、")} className={input} />
         </Field>
+        <Field label="配車グループ" hint="「、」で区切って1〜5個(例: グループA、グループB)。選手ごとに選べます。減らしたグループの人は「個別」になります。">
+          <input name="carpoolGroups" defaultValue={settings.carpoolGroups.join("、")} className={input} />
+        </Field>
+        <fieldset className="space-y-1">
+          <legend className="text-sm font-medium">前日の LINE に出す項目</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {LINE_SECTIONS.map((s) => (
+              <label key={s.key} className="flex min-h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-3">
+                <input type="checkbox" name="lineSections" value={s.key} defaultChecked={settings.lineSections.includes(s.key)} className="size-5" />
+                {s.label}
+              </label>
+            ))}
+          </div>
+          <span className="block text-xs text-slate-500">外した項目は、LINE の文面にも試合の入力画面にも出なくなります。</span>
+        </fieldset>
       </section>
 
       <section className="space-y-3">
@@ -67,6 +94,15 @@ export function SettingsForm({ settings }: { settings: TeamSettings }) {
               ))}
             </select>
           </Field>
+          <Field label="規定打席の係数" hint="規定打席 = チームの試合数 × これ">
+            <select name="qualifyRatio" defaultValue={formatQualifyRatio(settings.qualifyPaTenths)} className={input}>
+              {Array.from({ length: 26 }, (_, i) => formatQualifyRatio(i + 5)).map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="防御率の基準イニング" hint="防御率 = 自責点 × これ ÷ 投球回">
             <select name="eraInnings" defaultValue={settings.eraInnings} className={input}>
               {[5, 6, 7, 8, 9].map((n) => (
@@ -77,7 +113,40 @@ export function SettingsForm({ settings }: { settings: TeamSettings }) {
             </select>
           </Field>
         </div>
+        <Field
+          label="年度の始まり"
+          hint={
+            month === upcomingMonth
+              ? `${nextSeason}年度は${upcomingMonth}月始まりです。`
+              : `${nextSeason}年度から${month}月始まりになります。今の${nextSeason - 1}年度は、${nextSeason}年度が始まる前の日まで続きます。これまでの成績の年度は変わりません。`
+          }
+        >
+          <select name="seasonStartMonth" value={month} onChange={(e) => setMonth(Number(e.target.value))} className={input}>
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+              <option key={m} value={m}>
+                {m}月
+              </option>
+            ))}
+          </select>
+        </Field>
       </section>
+
+      <fieldset className="space-y-2">
+        <legend className="font-bold">テーマカラー</legend>
+        <div className="grid grid-cols-4 gap-2">
+          {THEME_COLOR_KEYS.map((k) => (
+            <label
+              key={k}
+              className={`flex flex-col items-center gap-1 rounded-md border p-2 text-xs ${theme === k ? "border-slate-900 ring-2 ring-slate-900" : "border-slate-300"}`}
+            >
+              <input type="radio" name="themeColor" value={k} checked={theme === k} onChange={() => setTheme(k)} className="sr-only" />
+              <span aria-hidden className="size-8 rounded-full" style={{ backgroundColor: THEME_COLORS[k].shades[6] }} />
+              {THEME_COLORS[k].label}
+            </label>
+          ))}
+        </div>
+        <span className="block text-xs text-slate-500">画面の上の帯やボタンの色です。ホーム画面に追加したときのバーの色も変わります。</span>
+      </fieldset>
 
       <div className="space-y-2">
         <button type="submit" disabled={pending} className="min-h-12 w-full rounded-md bg-brand-600 text-lg font-bold text-white disabled:opacity-60">

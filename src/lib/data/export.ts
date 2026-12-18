@@ -1,6 +1,6 @@
 import "server-only";
 import { RESULT_LABEL } from "@/lib/batting/entry";
-import { GAME_TYPE_LABEL, STAGE_LABEL } from "@/lib/games/type-label";
+import { STAGE_LABEL } from "@/lib/games/type-label";
 import { CATEGORY_LABEL } from "@/lib/ledger/categories";
 import { STAT_COLUMNS } from "@/components/leaderboard/columns";
 import { toRow, toTeamRow } from "@/components/leaderboard/build-rows";
@@ -50,7 +50,7 @@ export async function buildCsv(kind: ExportKind, season: number): Promise<string
     supabase
       .from("games")
       .select(
-        "id, game_date, opponent, team_score, opponent_score, result, memo, status, start_time, meet_time, venue, venue_map_url, uniform, bring_bases, dispatched_umpire, game_type, stage, round_label, tournament:tournaments(name)",
+        "id, game_date, opponent, team_score, opponent_score, result, memo, status, start_time, meet_time, venue, venue_map_url, uniform, bring_bases, dispatched_umpire, game_type, stage, round_label, tournament:tournaments(name), type:game_types(name, has_tournament)",
       )
       .order("game_date")
       .order("id")
@@ -80,7 +80,7 @@ export async function buildCsv(kind: ExportKind, season: number): Promise<string
         g.team_score,
         g.opponent_score,
         g.result ? GAME_RESULT_LABEL[g.result] : "",
-        GAME_TYPE_LABEL[g.game_type],
+        g.type?.name ?? g.game_type,
         g.tournament?.name ?? "",
         g.stage ? STAGE_LABEL[g.stage] : "",
         g.round_label,

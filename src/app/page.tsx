@@ -8,6 +8,8 @@ import { GameScheduleInfo, scheduleOf } from "@/components/game-schedule-info";
 import { GameTypeLabel } from "@/components/game-type-label";
 import { getGamesBySeason, getNextGame } from "@/lib/data/games";
 import { getTeamSettings } from "@/lib/data/settings";
+import { getGameTypes } from "@/lib/data/game-types";
+import { statsTypeIds } from "@/lib/games/type-label";
 import { formatGameDate } from "@/lib/format";
 import { todayInJapan } from "@/lib/season";
 import { getSeasons, getSeasonStats, type SeasonStatsWithNumbers } from "@/lib/data/stats";
@@ -35,16 +37,18 @@ async function HomeView() {
   if (season === null) {
     return <p className="text-slate-600">まだ試合が登録されていません。</p>;
   }
-  const [stats, allGames, nextGame, settings] = await Promise.all([
+  const [stats, allGames, nextGame, settings, types] = await Promise.all([
     getSeasonStats(season),
     getGamesBySeason(season),
     getNextGame(todayInJapan(new Date())),
     getTeamSettings(),
+    getGameTypes(),
   ]);
-  // 直近の試合・連勝は終了した試合だけで数える
+  // 直近の試合・連勝は終了した試合だけで数える(連勝は成績に含める種類だけ)
   const games = allGames.flatMap((g) => (g.status === "completed" && g.result ? [{ ...g, result: g.result }] : []));
   const t = stats.team;
-  const streak = currentStreak(games.map((g) => g.result));
+  const inStats = statsTypeIds(types);
+  const streak = currentStreak(games.filter((g) => inStats.has(g.game_type)).map((g) => g.result));
 
   return (
     <div className="space-y-6">
@@ -128,7 +132,7 @@ async function HomeView() {
       <section className="space-y-2">
         <div className="flex items-baseline justify-between">
           <h2 className="font-bold">成績ランキング</h2>
-          <span className="text-xs text-slate-500">率は規定打席({formatQualifyingPa(t.games)})以上</span>
+          <span className="text-xs text-slate-500">率は規定打席({formatQualifyingPa(t.games, settings.qualifyPaTenths)})以上</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {RANKING_CATEGORIES.map((c) => (

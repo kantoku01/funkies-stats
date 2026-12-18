@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { EditorOnly } from "@/components/editor-only";
-import { gameTypeLabel } from "@/lib/games/type-label";
+import { gameTypeLabel, showsTypeLabel } from "@/lib/games/type-label";
 import { formatGameTime, formatTime } from "@/lib/games/form";
 import { getScheduleMonth, type ScheduleDay, type ScheduleEvent, type ScheduleMember } from "@/lib/data/schedule";
 import { formatGameDate, RESULT_LABEL } from "@/lib/format";
@@ -62,7 +62,7 @@ function gameText(g: ScheduleDay["games"][number], i: number, total: number, gam
         : null,
     formatGameTime(g.start_time, gameMinutes),
     g.venue,
-    g.game_type === "official" ? gameTypeLabel(g) : null,
+    showsTypeLabel(g) ? gameTypeLabel(g) : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -87,7 +87,7 @@ function GameBox({
   gameMinutes: number;
 }) {
   const score = g.team_score !== null && g.opponent_score !== null ? ` ${g.team_score}-${g.opponent_score}` : "";
-  const sub = [formatGameTime(g.start_time, gameMinutes), g.venue, g.game_type === "official" ? gameTypeLabel(g) : null].filter(Boolean).join(" ");
+  const sub = [formatGameTime(g.start_time, gameMinutes), g.venue, showsTypeLabel(g) ? gameTypeLabel(g) : null].filter(Boolean).join(" ");
   return (
     <div className="rounded-md border border-accent-200 bg-accent-50">
       <Link href={`/games/${g.id}`} className="block px-3 py-2">

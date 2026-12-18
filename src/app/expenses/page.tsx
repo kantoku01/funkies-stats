@@ -10,7 +10,8 @@ import { getLedger, type LedgerData } from "@/lib/data/ledger";
 import { formatGameDate } from "@/lib/format";
 import { CATEGORY_LABEL, formatYen } from "@/lib/ledger/categories";
 import { summarizeLedger, type LedgerEntry } from "@/lib/ledger/summary";
-import { currentYearInJapan } from "@/lib/season";
+import { getTeamSettings } from "@/lib/data/settings";
+import { currentSeason } from "@/lib/season";
 
 export const metadata: Metadata = { title: "チーム経費" };
 
@@ -24,8 +25,8 @@ export default function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
 
 async function ExpensesView({ searchParams }: { searchParams: PageProps<"/expenses">["searchParams"] }) {
   const params = await searchParams;
-  await connection(); // 今年(日本時間)を既定のシーズンにするので、リクエストごとに描画する
-  const thisYear = currentYearInJapan(new Date());
+  await connection(); // 今年度(日本時間)を既定のシーズンにするので、リクエストごとに描画する
+  const thisYear = currentSeason(new Date(), (await getTeamSettings()).seasonRules);
   const data = await getLedger();
 
   const seasons = [...new Set([thisYear, ...data.entries.map((e) => e.season)])].sort((a, b) => b - a);

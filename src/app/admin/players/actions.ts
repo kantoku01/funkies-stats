@@ -7,6 +7,8 @@ import { STATS_TAG } from "@/lib/data/stats";
 import { getPlayersForAdmin, playerHasRecords } from "@/lib/data/players";
 import { parsePlayerForm, type PlayerFormErrors, type PlayerFormValues } from "@/lib/players/form";
 import { findNumberConflict } from "@/lib/players/numbers";
+import { getTeamSettings } from "@/lib/data/settings";
+import { seasonRange } from "@/lib/season";
 import { resolveNumber } from "@/lib/stats";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,7 +40,7 @@ async function saveNumber(playerId: string, season: number, number: string): Pro
   // 引き継ぎで同じ番号になっているだけなら、行は増やさない
   if (resolveNumber(numbers, playerId, season) === number) return null;
 
-  const conflict = findNumberConflict(numbers, players, season, playerId, number);
+  const conflict = findNumberConflict(numbers, players, season, playerId, number, seasonRange(season, (await getTeamSettings()).seasonRules).start);
   if (conflict) return `背番号 ${number} は ${conflict.fullName} さんが${season}年に使っています。`;
 
   const { error } = await supabase
@@ -58,7 +60,7 @@ export async function createPlayer(_prev: PlayerFormState, formData: FormData): 
   // 番号の重複は登録前に確認する(選手だけ登録されて番号が入らない状態を避ける)
   if (v.number) {
     const { players, numbers } = await getPlayersForAdmin();
-    const conflict = findNumberConflict(numbers, players, season, null, v.number);
+    const conflict = findNumberConflict(numbers, players, season, null, v.number, seasonRange(season, (await getTeamSettings()).seasonRules).start);
     if (conflict) {
       return {
         values: v,

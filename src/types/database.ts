@@ -6,9 +6,9 @@ import type { LedgerCategory } from "@/lib/ledger/categories";
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type PlayerKind = "regular" | "guest" | "manager";
-export type CarpoolGroup = "A" | "B" | "individual"; // 配車グループA / 配車グループB / 個別
+export type CarpoolGroup = "A" | "B" | "C" | "D" | "E" | "individual"; // 配車グループの枠(名前は設定)/ 個別
 export type GameResult = "win" | "lose" | "draw";
-export type GameType = "open" | "official";
+export type GameType = string; // game_types.id(はじめからあるのは "official" / "open")
 export type GameStatus = "scheduled" | "completed" | "cancelled"; // 予定 / 終了 / 雨天中止
 export type GameStage = "league" | "knockout";
 export type PlateAppearanceResult =
@@ -101,7 +101,7 @@ export type Database = {
           round_label: string | null;
           created_at: string;
         };
-        // season は game_date から自動計算されるので書き込まない
+        // season は game_date と年度の区切りから DB で自動計算されるので書き込まない
         Insert: {
           id?: string;
           game_date: string;
@@ -131,6 +131,13 @@ export type Database = {
             columns: ["tournament_id"];
             isOneToOne: false;
             referencedRelation: "tournaments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "games_game_type_fkey";
+            columns: ["game_type"];
+            isOneToOne: false;
+            referencedRelation: "game_types";
             referencedColumns: ["id"];
           },
         ];
@@ -311,7 +318,7 @@ export type Database = {
         Row: {
           id: string;
           game_id: string;
-          item: "ground" | "umpire" | "ground_umpire" | "opponent" | "other";
+          item: string; // cost_items.id
           amount: number;
           opponent_share: number;
           payer: "undecided" | "club" | "player";
@@ -323,7 +330,7 @@ export type Database = {
         Insert: {
           id?: string;
           game_id: string;
-          item: "ground" | "umpire" | "ground_umpire" | "opponent" | "other";
+          item: string; // cost_items.id
           amount: number;
           opponent_share?: number;
           payer?: "undecided" | "club" | "player";
@@ -333,7 +340,15 @@ export type Database = {
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["game_costs"]["Insert"]>;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "game_costs_item_fkey";
+            columns: ["item"];
+            isOneToOne: false;
+            referencedRelation: "cost_items";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       pitching_lines: {
         Row: {
@@ -374,6 +389,11 @@ export type Database = {
           uniform_colors: string[];
           schedule_weekday: number;
           era_innings: number;
+          qualify_pa_tenths: number;
+          season_rules: Json;
+          line_sections: string[];
+          carpool_groups: string[];
+          theme_color: string;
           updated_at: string;
         };
         Insert: {
@@ -386,9 +406,26 @@ export type Database = {
           uniform_colors?: string[];
           schedule_weekday?: number;
           era_innings?: number;
+          qualify_pa_tenths?: number;
+          season_rules?: Json;
+          line_sections?: string[];
+          carpool_groups?: string[];
+          theme_color?: string;
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["team_settings"]["Insert"]>;
+        Relationships: [];
+      };
+      game_types: {
+        Row: { id: string; name: string; has_tournament: boolean; in_stats: boolean; hidden: boolean; sort_order: number; created_at: string };
+        Insert: { id: string; name: string; has_tournament?: boolean; in_stats?: boolean; hidden?: boolean; sort_order?: number; created_at?: string };
+        Update: Partial<Database["public"]["Tables"]["game_types"]["Insert"]>;
+        Relationships: [];
+      };
+      cost_items: {
+        Row: { id: string; name: string; direction: "pay" | "receive"; hidden: boolean; sort_order: number; created_at: string };
+        Insert: { id: string; name: string; direction?: "pay" | "receive"; hidden?: boolean; sort_order?: number; created_at?: string };
+        Update: Partial<Database["public"]["Tables"]["cost_items"]["Insert"]>;
         Relationships: [];
       };
       editors: {
@@ -401,6 +438,7 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       is_editor: { Args: Record<PropertyKey, never>; Returns: boolean };
+      recompute_seasons: { Args: Record<PropertyKey, never>; Returns: undefined };
       answer_attendance: {
         Args: { p_day: string; p_player_id: string; p_answer: string | null; p_comment: string | null };
         Returns: undefined;

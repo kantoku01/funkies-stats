@@ -8,8 +8,10 @@ import { STATS_TAG } from "@/lib/data/stats";
 import { parseGameForm, tournamentNameWithYear, type GameFormErrors, type GameFormValues, type TournamentChoice } from "@/lib/games/form";
 import { planParticipants } from "@/lib/games/participants";
 import { LEDGER_TAG } from "@/lib/data/ledger";
+import { seasonOf } from "@/lib/season";
 import { getTeamSettings } from "@/lib/data/settings";
 import { parseCostRows } from "@/lib/games/costs";
+import { getCostItems, getGameTypes } from "@/lib/data/game-types";
 import { SETTLED_MESSAGE, saveGameCostRecord } from "@/lib/games/costs-server";
 import { parseActivityNote } from "@/lib/schedule/month";
 import { createClient } from "@/lib/supabase/server";
@@ -23,12 +25,12 @@ async function requireEditor(next: string) {
 
 export type GameFormState = { values: GameFormValues; errors: GameFormErrors; message: string | null };
 
-// 公式戦の大会 ID を決める。新しい大会名なら、その年の大会として登録する(同名があればそれを使う)
+// 大会のある試合の大会 ID を決める。新しい大会名なら、その年度の大会として登録する(同名があればそれを使う)
 async function resolveTournament(choice: TournamentChoice, gameDate: string): Promise<string | null | "error"> {
   if (choice === null) return null;
   if ("id" in choice) return choice.id;
   const supabase = await createClient();
-  const season = Number(gameDate.slice(0, 4));
+  const season = seasonOf(gameDate, (await getTeamSettings()).seasonRules);
   const { data, error } = await supabase
     .from("tournaments")
     .upsert({ season, name: tournamentNameWithYear(choice.newName, season) }, { onConflict: "season,name" })
@@ -40,10 +42,10 @@ async function resolveTournament(choice: TournamentChoice, gameDate: string): Pr
 export async function createGame(_prev: GameFormState, formData: FormData): Promise<GameFormState> {
   await requireEditor("/admin/games/new");
   const settings = await getTeamSettings();
-  const parsed = parseGameForm(formData, settings);
+  const parsed = parseGameForm(formData, { ...settings, gameTypes: await getGameTypes() });
   if (!parsed.ok) return { values: parsed.values, errors: parsed.errors, message: null };
 
-  const costs = parseCostRows(parsed.values.costs ?? "");
+  const costs = parseCostRows(parsed.values.costs ?? "", await getCostItems());
   if (!costs.ok) return { values: parsed.values, errors: {}, message: costs.error };
 
   const tournamentId = await resolveTournament(parsed.tournament, parsed.record.game_date);
@@ -59,7 +61,7 @@ export async function createGame(_prev: GameFormState, formData: FormData): Prom
 
   // 一緒に入れた当日のお金(払う人が決まっていれば経費にも記録)
   const game = { id: data.id, game_date: parsed.record.game_date, opponent: parsed.record.opponent };
-  for (const cost of costs.values) await saveGameCostRecord(supabase, game, cost);
+  for (const cost of costs.values) await saveGameCostRecord(supabase, game, cost, await getCostItems());
 
   if (costs.values.length > 0) updateTag(LEDGER_TAG);
 
@@ -80,12 +82,12 @@ export async function updateGame(_prev: GameFormState, formData: FormData): Prom
   const id = String(formData.get("id") ?? "");
   await requireEditor(`/admin/games/${id}/edit`);
   const settings = await getTeamSettings();
-  const parsed = parseGameForm(formData, settings);
+  const parsed = parseGameForm(formData, { ...settings, gameTypes: await getGameTypes() });
   if (!parsed.ok) return { values: parsed.values, errors: parsed.errors, message: null };
   if (!UUID.test(id)) return { values: parsed.values, errors: {}, message: "試合が見つかりません。" };
 
   // 当日のお金(同じ画面で直す)。消す行に精算済みの立て替えがあれば、先に止める
-  const costs = parseCostRows(parsed.values.costs ?? "");
+  const costs = parseCostRows(parsed.values.costs ?? "", await getCostItems());
   if (!costs.ok) return { values: parsed.values, errors: {}, message: costs.error };
   const supabase = await createClient();
   const { data: existing } = await supabase.from("game_costs").select("id, ledger_entry_id").eq("game_id", id);
@@ -111,7 +113,7 @@ export async function updateGame(_prev: GameFormState, formData: FormData): Prom
   if (removedLedger.length > 0) await supabase.from("ledger_entries").delete().in("id", removedLedger);
   const game = { id, game_date: parsed.record.game_date, opponent: parsed.record.opponent };
   for (const cost of costs.values) {
-    const costError = await saveGameCostRecord(supabase, game, cost, cost.id ?? undefined);
+    const costError = await saveGameCostRecord(supabase, game, cost, await getCostItems(), cost.id ?? undefined);
     if (costError) return { values: parsed.values, errors: {}, message: `試合は保存しました。当日のお金: ${costError}` };
   }
 

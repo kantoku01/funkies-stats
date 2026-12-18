@@ -1,3 +1,5 @@
+import { statsTypeIds } from "@/lib/games/type-label";
+import { getGameTypes } from "./game-types";
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { battingOrderSort, type BattingEntry } from "@/lib/batting/entry";
@@ -50,7 +52,7 @@ export async function getGameDetail(id: string): Promise<GameDetail | null> {
   const { data: game, error } = await supabase
     .from("games")
     .select(
-      "id, season, game_date, opponent, team_score, opponent_score, result, memo, status, start_time, meet_time, venue, venue_map_url, uniform, bring_bases, dispatched_umpire, game_type, stage, round_label, tournament:tournaments(name)",
+      "id, season, game_date, opponent, team_score, opponent_score, result, memo, status, start_time, meet_time, venue, venue_map_url, uniform, bring_bases, dispatched_umpire, game_type, stage, round_label, tournament:tournaments(name), type:game_types(name, has_tournament)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -123,14 +125,14 @@ export async function getGameDetail(id: string): Promise<GameDetail | null> {
       bringBases: game.bring_bases,
       umpire: game.dispatched_umpire,
     },
-    typeInfo: { game_type: game.game_type, stage: game.stage, round_label: game.round_label, tournament: game.tournament },
+    typeInfo: { game_type: game.game_type, stage: game.stage, round_label: game.round_label, tournament: game.tournament, type: game.type },
     lines,
   };
 }
 
 export type PlayerGameRow = {
   gameId: string;
-  gameType: "open" | "official";
+  gameType: string;
   tournamentId: string | null;
   gameDate: string;
   opponent: string | null;
@@ -163,7 +165,7 @@ export async function getPlayerPage(playerId: string, season: number | null): Pr
   if (error) throw new Error(error.message);
   if (!player) return null;
 
-  const [participations, baselines, numbers] = await Promise.all([
+  const [participations, baselines, numbers, types] = await Promise.all([
     fetchAll((from, to) =>
       supabase
         .from("game_participants")
@@ -178,7 +180,9 @@ export async function getPlayerPage(playerId: string, season: number | null): Pr
     fetchAll((from, to) =>
       supabase.from("season_numbers").select("season, player_id, number").eq("player_id", playerId).order("season").range(from, to),
     ),
+    getGameTypes(),
   ]);
+  const inStats = statsTypeIds(types);
   if (baselines.error) throw new Error(baselines.error.message);
 
   const seasons = [
@@ -186,8 +190,10 @@ export async function getPlayerPage(playerId: string, season: number | null): Pr
   ].sort((a, b) => b - a);
   const target = season !== null && seasons.includes(season) ? season : (seasons[0] ?? null);
 
-  // 個人成績に出すのは終了した試合だけ
-  const inSeason = participations.filter((p) => p.games.season === target && p.games.status === "completed" && p.games.result);
+  // 個人成績に出すのは終了した試合だけ(成績に含めない種類は除く)
+  const inSeason = participations.filter(
+    (p) => p.games.season === target && p.games.status === "completed" && p.games.result && inStats.has(p.games.game_type),
+  );
   const gameIds = inSeason.map((p) => p.game_id);
   const pas =
     gameIds.length === 0

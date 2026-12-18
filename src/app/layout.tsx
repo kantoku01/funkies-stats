@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { SiteHeader } from "@/components/site-header";
 import { getTeamSettings } from "@/lib/data/settings";
+import { themeCss, themeMainColor } from "@/lib/theme";
 import "./globals.css";
 
 // タイトルのチーム名は設定から
@@ -17,17 +19,30 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: "#0b63c4",
-};
+// バーの色はテーマカラーから
+export async function generateViewport(): Promise<Viewport> {
+  const { themeColor } = await getTeamSettings();
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: themeMainColor(themeColor),
+  };
+}
+
+// テーマカラー(青以外を選んだときだけ、画面の色を差し替える)
+async function ThemeStyle() {
+  const { themeColor } = await getTeamSettings();
+  return themeColor === "blue" ? null : <style>{themeCss(themeColor)}</style>;
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ja" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
+        <Suspense fallback={null}>
+          <ThemeStyle />
+        </Suspense>
         <PullToRefresh />
         <SiteHeader />
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>

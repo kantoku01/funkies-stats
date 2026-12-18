@@ -16,6 +16,7 @@ const game: LineMessageGame = {
   tournament: { name: "2026スカイカップ 冬の陣" },
   stage: "league",
   round_label: null,
+  type: { name: "公式戦", has_tournament: true },
 };
 
 const members: LineMessageMember[] = [
@@ -52,7 +53,7 @@ describe("buildLineMessage", () => {
   });
   test("未入力は未定、マネージャーとメモも入れる", () => {
     const text = buildLineMessage(
-      { ...game, game_type: "open", tournament: null, stage: null, opponent: null, start_time: null, venue: null, venue_map_url: null, uniform: null, bring_bases: null, memo: "雨なら中止" },
+      { ...game, game_type: "open", type: { name: "オープン戦", has_tournament: false }, tournament: null, stage: null, opponent: null, start_time: null, venue: null, venue_map_url: null, uniform: null, bring_bases: null, memo: "雨なら中止" },
       [{ id: "9", fullName: "マネ 花子", kind: "manager", carpool: null }],
       new Map(),
     );
@@ -71,5 +72,20 @@ describe("当日のお金", () => {
   test("ベースのあとに入る", () => {
     const text = buildLineMessage(game, members, shortNames(members), ["審判代 7,000円 / 支払い未定", "こちらの負担 合計 7,000円"]);
     expect(text).toContain("◆ベース\n不要\n\n◆派遣審判\n有り\n\n◆当日のお金\n審判代 7,000円 / 支払い未定\nこちらの負担 合計 7,000円\n\n◆配車");
+  });
+});
+
+describe("設定: 出す項目と配車グループ", () => {
+  test("外した項目は出さない。配車グループの名前と数は設定から", () => {
+    const text = buildLineMessage(game, members, shortNames(members), ["グラウンド代 4,000円 / 部費から"], {
+      lineSections: ["carpool"],
+      carpoolGroups: ["1号車"],
+    });
+    expect(text).not.toContain("◆ベース");
+    expect(text).not.toContain("◆派遣審判");
+    expect(text).not.toContain("◆当日のお金");
+    // グループBがなくなったので、Bの人は個別に入る
+    expect(text).toContain("☆配車1号車\n小林");
+    expect(text).toContain("☆個別\n安達\n森(陽)\n宮川\n森(郁)");
   });
 });

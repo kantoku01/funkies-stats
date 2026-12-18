@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import type { PlayerFormValues } from "@/lib/players/form";
+import { CARPOOL_SLOTS } from "@/lib/settings";
 import type { PlayerFormState } from "./actions";
 
 type Props = {
@@ -12,12 +13,13 @@ type Props = {
   season: number;
   inheritedNote?: string | null; // 「2026年の番号を引き継いでいます」など
   submitLabel: string;
+  carpoolGroups: string[] | null; // 設定の配車グループの名前。前日の LINE に配車を出さないときは null(欄を隠す)
 };
 
 const inputBase = "block min-h-11 rounded-md border border-slate-300 bg-white px-3 text-base";
 const inputClass = `${inputBase} w-full`;
 
-export function PlayerForm({ action, initial, playerId, season, inheritedNote, submitLabel }: Props) {
+export function PlayerForm({ action, initial, playerId, season, inheritedNote, submitLabel, carpoolGroups }: Props) {
   const [state, formAction, pending] = useActionState(action, { values: initial, errors: {}, message: null });
   const [kind, setKind] = useState(initial.kind);
   const [carpool, setCarpool] = useState(initial.carpoolGroup);
@@ -85,17 +87,15 @@ export function PlayerForm({ action, initial, playerId, season, inheritedNote, s
         </Field>
       )}
 
-      {kind !== "guest" && (
+      {kind !== "guest" && !carpoolGroups && <input type="hidden" name="carpoolGroup" value={carpool} />}
+      {kind !== "guest" && carpoolGroups && (
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium">配車</legend>
           <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                ["A", "グループA"],
-                ["B", "グループB"],
-                ["individual", "個別"],
-              ] as const
-            ).map(([value, label]) => (
+            {[
+              ...carpoolGroups.slice(0, CARPOOL_SLOTS.length).map((name, i) => [CARPOOL_SLOTS[i], name] as const),
+              ["individual", "個別"] as const,
+            ].map(([value, label]) => (
               <label
                 key={value}
                 className="flex min-h-11 items-center justify-center whitespace-nowrap rounded-md border border-slate-300 bg-white px-1 text-sm has-[:checked]:border-brand-600 has-[:checked]:bg-brand-600 has-[:checked]:font-bold has-[:checked]:text-white"

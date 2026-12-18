@@ -5,6 +5,7 @@ import { getCurrentEditor } from "@/lib/auth";
 import { LEDGER_TAG } from "@/lib/data/ledger";
 import { STATS_TAG } from "@/lib/data/stats";
 import { parseCostForm } from "@/lib/games/costs";
+import { getCostItems } from "@/lib/data/game-types";
 import { SETTLED_MESSAGE, saveGameCostRecord } from "@/lib/games/costs-server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,13 +19,14 @@ export async function saveGameCost(_prev: CostState, formData: FormData): Promis
   const gameId = String(formData.get("gameId") ?? "");
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(gameId) || (id && !UUID.test(id))) return { message: "試合が見つかりません。" };
-  const parsed = parseCostForm(formData);
+  const items = await getCostItems();
+  const parsed = parseCostForm(formData, items);
   if (!parsed.ok) return { message: parsed.error };
 
   const supabase = await createClient();
   const { data: game } = await supabase.from("games").select("id, game_date, opponent").eq("id", gameId).maybeSingle();
   if (!game) return { message: "試合が見つかりません。" };
-  const error = await saveGameCostRecord(supabase, game, parsed.values, id || undefined);
+  const error = await saveGameCostRecord(supabase, game, parsed.values, items, id || undefined);
   if (error) return { message: error };
 
   updateTag(STATS_TAG);

@@ -1,20 +1,25 @@
 import Link from "next/link";
 import type { TournamentSummary } from "@/lib/data/stats";
+import type { GameTypeDef } from "@/lib/games/type-label";
 
-// 成績の絞り込み: 全試合 / 公式戦 / オープン戦 / 大会ごと
+// 絞り込みに出す種類: 非表示の種類は、いま選んでいるときだけ出す
+const shownTypes = (types: GameTypeDef[], current: string) => types.filter((t) => !t.hidden || t.id === current);
+
+// 絞り込み: 全試合 / 種類ごと(公式戦・オープン戦など) / 大会ごと
 export function GameFilterTabs({
   current,
+  types,
   tournaments,
   href,
 }: {
   current: string;
+  types: GameTypeDef[];
   tournaments: TournamentSummary[];
   href: (key: string) => string;
 }) {
   const options = [
     { key: "all", label: "全試合" },
-    { key: "official", label: "公式戦" },
-    { key: "open", label: "オープン戦" },
+    ...shownTypes(types, current).map((t) => ({ key: t.id, label: t.name })),
     ...tournaments.map((t) => ({ key: `t-${t.id}`, label: t.name })),
   ];
   return (
@@ -40,9 +45,9 @@ export function filterSummary(
   key: string,
   record: { games: number; wins: number; losses: number; draws: number },
   tournaments: TournamentSummary[],
+  types: GameTypeDef[],
 ): string | null {
   if (key === "all") return null;
-  const name =
-    key === "official" ? "公式戦" : key === "open" ? "オープン戦" : (tournaments.find((t) => `t-${t.id}` === key)?.name ?? "大会");
+  const name = types.find((t) => t.id === key)?.name ?? tournaments.find((t) => `t-${t.id}` === key)?.name ?? "大会";
   return `${name} ${record.games}試合 ${record.wins}勝${record.losses}敗${record.draws > 0 ? `${record.draws}分` : ""}`;
 }

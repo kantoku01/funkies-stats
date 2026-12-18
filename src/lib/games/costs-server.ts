@@ -1,5 +1,5 @@
 import "server-only";
-import { COST_ITEM_LABEL, costLedgerCategory, ourShare, type CostFormValues, type CostItem } from "@/lib/games/costs";
+import { costItemName, costLedgerCategory, isReceive, ourShare, type CostFormValues, type CostItem, type CostItemDef } from "@/lib/games/costs";
 import { formatYen } from "@/lib/ledger/categories";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -10,7 +10,13 @@ export const SETTLED_MESSAGE = "立て替えの精算が済んでいるので変
 
 // 当日のお金を1件保存する(id があれば直す)。払う人が決まっていれば、こちらの負担分を経費に記録する(未定なら記録しない)。
 // 失敗したらその理由を返す
-export async function saveGameCostRecord(supabase: Supabase, game: Game, v: CostFormValues, id?: string): Promise<string | null> {
+export async function saveGameCostRecord(
+  supabase: Supabase,
+  game: Game,
+  v: CostFormValues,
+  items: CostItemDef[],
+  id?: string,
+): Promise<string | null> {
   let ledgerId: string | null = null;
   if (id) {
     const { data: before } = await supabase.from("game_costs").select("ledger_entry_id").eq("id", id).eq("game_id", game.id).maybeSingle();
@@ -20,13 +26,14 @@ export async function saveGameCostRecord(supabase: Supabase, game: Game, v: Cost
 
   // 経費の記録(こちらの負担分)。精算済みの立て替えは変えない
   const share = ourShare({ amount: v.amount, opponent_share: v.opponentShare });
-  const decided = v.payer !== "undecided" && share > 0;
+  // 受け取る項目は経費に記録しない
+  const decided = !isReceive(items, v.item) && v.payer !== "undecided" && share > 0;
   if (ledgerId) {
     const { data: entry } = await supabase.from("ledger_entries").select("amount, player_id, settled_on").eq("id", ledgerId).maybeSingle();
     if (entry?.settled_on && (!decided || entry.amount !== share || entry.player_id !== v.playerId)) return SETTLED_MESSAGE;
   }
   const memo = [
-    `${COST_ITEM_LABEL[v.item]}${game.opponent ? `(vs ${game.opponent})` : ""}`,
+    `${costItemName(items, v.item)}${game.opponent ? `(vs ${game.opponent})` : ""}`,
     v.opponentShare > 0 ? `総額${formatYen(v.amount)}・うち相手チームから${formatYen(v.opponentShare)}` : null,
     v.memo,
   ]

@@ -37,10 +37,11 @@ export type ScheduleDay = {
     start_time: string | null;
     meet_time: string | null;
     venue: string | null;
-    game_type: "open" | "official";
+    game_type: string;
     stage: "league" | "knockout" | null;
     round_label: string | null;
     tournament: { name: string } | null;
+    type: { name: string; has_tournament: boolean } | null;
   }[];
   answers: Record<string, { answer: Answer; comment: string | null }>; // player_id → 回答
   events: ScheduleEvent[]; // その日の別の予定(忘年会など)。出欠は別に集計する
@@ -74,7 +75,7 @@ export async function getScheduleMonth(m: Month): Promise<ScheduleMonth> {
       supabase
         .from("games")
         .select(
-          "id, game_date, opponent, status, result, team_score, opponent_score, start_time, meet_time, venue, game_type, stage, round_label, tournament:tournaments(name)",
+          "id, game_date, opponent, status, result, team_score, opponent_score, start_time, meet_time, venue, game_type, stage, round_label, tournament:tournaments(name), type:game_types(name, has_tournament)",
         )
         .gte("game_date", first)
         .lte("game_date", last)

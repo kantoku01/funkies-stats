@@ -35,7 +35,7 @@ export function parsePlayerForm(formData: FormData): ParsedPlayerForm {
     joinedOn: str(formData, "joinedOn"),
     leftOn: str(formData, "leftOn"),
     number: str(formData, "number").replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)),
-    carpoolGroup: (["A", "B", "individual"] as const).find((g) => g === str(formData, "carpoolGroup")) ?? "",
+    carpoolGroup: (["A", "B", "C", "D", "E", "individual"] as const).find((g) => g === str(formData, "carpoolGroup")) ?? "",
   };
   const errors: PlayerFormErrors = {};
 

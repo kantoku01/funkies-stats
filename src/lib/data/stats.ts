@@ -1,9 +1,12 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { matchesFilter, parseGameFilter } from "@/lib/games/type-label";
+import { matchesFilter, parseGameFilter, statsTypeIds } from "@/lib/games/type-label";
+import { seasonRange } from "@/lib/season";
 import { computeSeason, displayNumber, teamRecord, type SeasonStats } from "@/lib/stats";
 import { createPublicClient } from "@/lib/supabase/public";
 import { fetchAll } from "./fetch-all";
+import { getGameTypes } from "./game-types";
+import { getTeamSettings } from "./settings";
 
 // 成績データのキャッシュタグ。試合・打席・選手などを書き換えたら updateTag(STATS_TAG) を呼ぶ
 export const STATS_TAG = "stats";
@@ -30,7 +33,8 @@ export type SeasonStatsWithNumbers = SeasonStats & {
   managers: { playerId: string; fullName: string; number: string }[]; // そのシーズンに在籍したマネージャー(成績なし)
 };
 
-// filterKey: all(全試合)/ official / open / t-<大会ID>。全試合以外は移行データ(初期値)を含めない
+// filterKey: all(全試合)/ <種類の ID> / t-<大会ID>。全試合以外は移行データ(初期値)を含めない。
+// 「成績に含めない」種類の試合は数えない
 export async function getSeasonStats(season: number, filterKey = "all"): Promise<SeasonStatsWithNumbers> {
   "use cache: remote";
   cacheTag(STATS_TAG);
@@ -43,7 +47,7 @@ export async function getSeasonStats(season: number, filterKey = "all"): Promise
   };
 
   const filter = parseGameFilter(filterKey);
-  const [allGames, players, numbers, baselines, teamBaseline] = await Promise.all([
+  const [allGames, players, numbers, baselines, teamBaseline, types, settings] = await Promise.all([
     fetchAll((from, to) =>
       supabase
         .from("games")
@@ -67,11 +71,15 @@ export async function getSeasonStats(season: number, filterKey = "all"): Promise
     ),
     supabase.from("season_baselines").select("*").eq("season", season).then(unwrap),
     supabase.from("team_season_baselines").select("*").eq("season", season).maybeSingle().then(unwrap),
+    getGameTypes(),
+    getTeamSettings(),
   ]);
+  const inStats = statsTypeIds(types);
+  const range = seasonRange(season, settings.seasonRules);
 
   // 終了した試合だけを数える(result があるもの)
   const games = allGames
-    .filter((g) => matchesFilter(g, filter))
+    .filter((g) => inStats.has(g.game_type) && matchesFilter(g, filter))
     .flatMap((g) => (g.result ? [{ ...g, result: g.result }] : []));
   const gameIds = games.map((g) => g.id);
   const [participants, plateAppearances] =
@@ -99,6 +107,8 @@ export async function getSeasonStats(season: number, filterKey = "all"): Promise
 
   const stats = computeSeason({
     season,
+    range,
+    qualifyPaTenths: settings.qualifyPaTenths,
     players,
     games,
     participants,
@@ -113,8 +123,8 @@ export async function getSeasonStats(season: number, filterKey = "all"): Promise
     .filter(
       (p) =>
         p.kind === "manager" &&
-        (p.joined_on ?? "") <= `${season}-12-31` &&
-        (p.left_on === null || p.left_on >= `${season}-01-01`),
+        (p.joined_on ?? "") <= range.end &&
+        (p.left_on === null || p.left_on >= range.start),
     )
     .map((p) => ({ playerId: p.id, fullName: p.full_name, number: displayNumber(numbers, p.id, season, p.kind) }));
   return {
@@ -149,7 +159,7 @@ export async function getSeasonTournaments(season: number): Promise<TournamentSu
         .from("games")
         .select("tournament_id, result")
         .eq("season", season)
-        .eq("game_type", "official")
+        .not("tournament_id", "is", null)
         .eq("status", "completed")
         .order("id")
         .range(from, to),

@@ -1,5 +1,7 @@
 "use client";
 
+import { seasonOf } from "@/lib/season";
+import type { SeasonRule } from "@/lib/settings";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { formatGameDate } from "@/lib/format";
@@ -13,6 +15,7 @@ type Props = {
   entryId?: string;
   players: { id: string; full_name: string; kind: string; left_on: string | null }[];
   games: { id: string; game_date: string; opponent: string | null }[];
+  seasonRules: SeasonRule[];
   submitLabel: string;
 };
 
@@ -34,6 +37,7 @@ function Fields({
   entryId,
   players,
   games,
+  seasonRules,
   submitLabel,
   state,
   formAction,
@@ -54,7 +58,7 @@ function Fields({
     .filter((p) => kind === "expense" || p.kind === "regular")
     .sort((a, b) => (a.left_on ? 1 : 0) - (b.left_on ? 1 : 0));
   // 関連する試合は、日付と同じ年の試合から選ぶ
-  const yearGames = games.filter((g) => g.game_date.slice(0, 4) === entryDate.slice(0, 4));
+  const yearGames = games.filter((g) => seasonOf(g.game_date, seasonRules) === seasonOf(entryDate, seasonRules));
 
   return (
     <form action={formAction} className="space-y-5" noValidate>

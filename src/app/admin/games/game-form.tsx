@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { defaultMeetTime, resultFromScores, type GameFormValues } from "@/lib/games/form";
 import type { GameStatus } from "@/types/database";
-import { ROUND_SUGGESTIONS, STAGE_LABEL } from "@/lib/games/type-label";
+import { ROUND_SUGGESTIONS, STAGE_LABEL, type GameTypeDef } from "@/lib/games/type-label";
+import type { CostItemDef } from "@/lib/games/costs";
+import { seasonOf } from "@/lib/season";
+import type { LineSection, SeasonRule } from "@/lib/settings";
 import type { GameFormState } from "./actions";
 import { CostRows } from "./cost-rows";
 
@@ -18,6 +21,10 @@ type Props = {
   uniformColors: string[]; // 設定のユニフォームの色
   teamName: string; // スコア欄の見出し
   meetBeforeMinutes: number; // 設定: 集合は開始の何分前
+  gameTypes: GameTypeDef[]; // 設定の試合の種類(非表示も含む)
+  lineSections: LineSection[]; // 設定: 前日の LINE に出す項目(出さない項目は入力も隠す)
+  seasonRules: SeasonRule[]; // 設定: 年度の区切り(大会は試合日の年度のものから選ぶ)
+  costItems: CostItemDef[];
   costMembers?: { id: string; name: string }[]; // 渡したときだけ、当日のお金もまとめて入れられる(試合の追加)
   cancelHref: string;
   returnTo?: "game"; // 保存したら試合の画面(公開側)に戻る
@@ -53,6 +60,10 @@ function GameFormFields({
   uniformColors,
   teamName,
   meetBeforeMinutes,
+  gameTypes,
+  lineSections,
+  seasonRules,
+  costItems,
   costMembers,
   cancelHref,
   returnTo,
@@ -76,8 +87,12 @@ function GameFormFields({
   const [gameType, setGameType] = useState(v.gameType);
   const [tournamentId, setTournamentId] = useState(v.tournamentId);
   const [stage, setStage] = useState(v.stage);
-  // 大会は試合日と同じ年のものから選ぶ
-  const seasonTournaments = tournaments.filter((t) => String(t.season) === gameDate.slice(0, 4));
+  // 大会は試合日と同じ年度のものから選ぶ
+  const seasonTournaments = tournaments.filter((t) => gameDate && t.season === seasonOf(gameDate, seasonRules));
+  // 選べる種類 + この試合で今使っている種類(非表示にしたものでも)
+  const typeChoices = gameTypes.filter((t) => !t.hidden || t.id === v.gameType);
+  const hasTournament = gameTypes.find((t) => t.id === gameType)?.hasTournament ?? false;
+  const shows = (s: LineSection) => lineSections.includes(s);
 
   // スコアを両方入れたら勝敗を自動で選ぶ(手で変えることもできる)
   const onScore = (team: string, opp: string) => {
@@ -214,7 +229,8 @@ function GameFormFields({
           </div>
           {state.errors.uniform && <p className="text-sm text-red-700">{state.errors.uniform}</p>}
         </fieldset>
-        <fieldset className="space-y-1">
+        {!shows("bases") && <input type="hidden" name="bringBases" value={bringBases} />}
+        <fieldset className={`space-y-1 ${shows("bases") ? "" : "hidden"}`} disabled={!shows("bases")}>
           <legend className="text-sm font-medium">ベース持参</legend>
           <div className="grid grid-cols-2 gap-1">
             {(
@@ -240,7 +256,8 @@ function GameFormFields({
         </fieldset>
       </div>
 
-      <fieldset className="space-y-1">
+      {!shows("umpire") && <input type="hidden" name="umpire" value={umpire} />}
+      <fieldset className={`space-y-1 ${shows("umpire") ? "" : "hidden"}`} disabled={!shows("umpire")}>
         <legend className="text-sm font-medium">派遣審判</legend>
         <div className="grid grid-cols-3 gap-1">
           {(
@@ -258,7 +275,7 @@ function GameFormFields({
         </div>
       </fieldset>
 
-      {costMembers && <CostRows members={costMembers} initial={v.costs} />}
+      {costMembers && shows("money") && <CostRows members={costMembers} items={costItems} initial={v.costs} />}
 
       {status === "completed" && (
         <div className="space-y-5 rounded-md border border-brand-200 bg-brand-50/50 p-3">
@@ -317,32 +334,28 @@ function GameFormFields({
         </div>
       )}
 
-      {/* 試合の種類。公式戦は 大会 → 段階 → 回戦 */}
+      {/* 試合の種類。大会のある種類(公式戦など)は 大会 → 段階 → 回戦 */}
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium">試合の種類</legend>
         <div className="grid grid-cols-2 gap-2">
-          {(
-            [
-              ["open", "オープン戦"],
-              ["official", "公式戦"],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className={TOGGLE}>
+          {typeChoices.map((t) => (
+            <label key={t.id} className={TOGGLE}>
               <input
                 type="radio"
                 name="gameType"
-                value={value}
-                checked={gameType === value}
-                onChange={() => setGameType(value)}
+                value={t.id}
+                checked={gameType === t.id}
+                onChange={() => setGameType(t.id)}
                 className="sr-only"
               />
-              {label}
+              {t.name}
             </label>
           ))}
         </div>
+        {state.errors.gameType && <p className="text-sm text-red-700">{state.errors.gameType}</p>}
       </fieldset>
 
-      {gameType === "official" && (
+      {hasTournament && (
         <div className="space-y-4 rounded-md bg-slate-50 p-3">
           <Field label="大会" error={state.errors.tournamentId}>
             <select

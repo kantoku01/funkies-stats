@@ -1,6 +1,7 @@
 import { formatGameDate } from "@/lib/format";
 import { defaultMeetTime, formatGameTime, formatTime } from "@/lib/games/form";
 import { gameTypeLabel, type GameTypeInfo } from "@/lib/games/type-label";
+import { CARPOOL_SLOTS, DEFAULT_SETTINGS, type LineSection } from "@/lib/settings";
 import type { CarpoolGroup } from "@/types/database";
 
 // 試合前日に LINE で送る連絡の文面を作る。アプリに登録している試合情報を全部入れる
@@ -21,11 +22,10 @@ export type LineMessageGame = GameTypeInfo & {
 // 参加する人(○と△)。名前はフルネーム
 export type LineMessageMember = { id: string; fullName: string; kind: "regular" | "manager"; carpool: CarpoolGroup | null };
 
-const CARPOOL_SECTIONS: [CarpoolGroup, string][] = [
-  ["A", "☆配車グループA"],
-  ["B", "☆配車グループB"],
-  ["individual", "☆個別"],
-];
+// 配車の見出し(設定のグループ名の順に A, B, …。最後に個別)
+function carpoolSections(groups: string[]): [CarpoolGroup, string][] {
+  return [...groups.slice(0, CARPOOL_SLOTS.length).map((name, i) => [CARPOOL_SLOTS[i], `☆配車${name}`] as [CarpoolGroup, string]), ["individual", "☆個別"]];
+}
 
 // 文面の名前は名字だけ。名字が同じ人がいれば「森(陽)」のように名前の1文字目を付ける
 export function shortNames(fullNames: { id: string; fullName: string }[]): Map<string, string> {
@@ -41,13 +41,14 @@ export function shortNames(fullNames: { id: string; fullName: string }[]): Map<s
 }
 
 // members は背番号順など並べたい順で渡す。names は shortNames の結果(チーム全員から作ると、名字の重なりが試合ごとに変わらない)
-// money は当日のお金の行(costLines の結果。なければ空)。times は設定の試合の長さ・集合の分(なければ既定値)
+// money は当日のお金の行(costLines の結果。なければ空)。
+// times は設定(試合の長さ・集合の分・出す項目・配車グループ。なければ既定値)
 export function buildLineMessage(
   g: LineMessageGame,
   members: LineMessageMember[],
   names: Map<string, string>,
   money: string[] = [],
-  times: { gameMinutes?: number; meetBeforeMinutes?: number } = {},
+  times: { gameMinutes?: number; meetBeforeMinutes?: number; lineSections?: LineSection[]; carpoolGroups?: string[] } = {},
 ): string {
   const name = (m: LineMessageMember) => names.get(m.id) ?? m.fullName;
   const title = [formatGameDate(g.game_date), gameTypeLabel(g), `vs ${g.opponent ?? "相手未定"}`].join(" ");
@@ -58,22 +59,27 @@ export function buildLineMessage(
     ? [`${formatTime(meet)} 球場集合`, `${formatTime(g.start_time)} 試合開始`, `${end} 試合終了`]
     : ["未定"];
 
-  const carpool = CARPOOL_SECTIONS.map(([group, heading]) => {
-    // 配車には選手もマネージャーも入れる。未設定の人は個別
-    const who = members.filter((p) => (p.carpool ?? "individual") === group).map(name);
+  const shown = new Set(times.lineSections ?? DEFAULT_SETTINGS.lineSections);
+  const sections = carpoolSections(times.carpoolGroups ?? DEFAULT_SETTINGS.carpoolGroups);
+  const slots = new Set(sections.map(([g]) => g));
+  const carpool = sections.map(([group, heading]) => {
+    // 配車には選手もマネージャーも入れる。未設定の人・なくなったグループの人は個別
+    const who = members
+      .filter((p) => (p.carpool && slots.has(p.carpool) ? p.carpool : "individual") === group)
+      .map(name);
     return [heading, ...(who.length > 0 ? who : ["なし"])].join("\n");
   });
 
-  const sections = [
+  const blocks = [
     title,
     ["◆球場", g.venue ?? "未定", ...(g.venue_map_url ? [g.venue_map_url] : [])],
     ["◆スケジュール", ...schedule],
     ["◆ユニフォーム", g.uniform ?? "未定"],
-    ["◆ベース", g.bring_bases === null ? "未定" : g.bring_bases ? "必要" : "不要"],
-    ["◆派遣審判", g.dispatched_umpire == null ? "未定" : g.dispatched_umpire ? "有り" : "無し"],
-    ...(money.length > 0 ? [["◆当日のお金", ...money]] : []),
-    ["◆配車", carpool.join("\n\n")],
+    ...(shown.has("bases") ? [["◆ベース", g.bring_bases === null ? "未定" : g.bring_bases ? "必要" : "不要"]] : []),
+    ...(shown.has("umpire") ? [["◆派遣審判", g.dispatched_umpire == null ? "未定" : g.dispatched_umpire ? "有り" : "無し"]] : []),
+    ...(shown.has("money") && money.length > 0 ? [["◆当日のお金", ...money]] : []),
+    ...(shown.has("carpool") ? [["◆配車", carpool.join("\n\n")]] : []),
     ...(g.memo ? [["◆メモ", g.memo]] : []),
   ];
-  return sections.map((s) => (Array.isArray(s) ? s.join("\n") : s)).join("\n\n");
+  return blocks.map((s) => (Array.isArray(s) ? s.join("\n") : s)).join("\n\n");
 }

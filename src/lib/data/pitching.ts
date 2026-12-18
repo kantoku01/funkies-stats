@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { matchesFilter, parseGameFilter } from "@/lib/games/type-label";
+import { matchesFilter, parseGameFilter, statsTypeIds } from "@/lib/games/type-label";
+import { getGameTypes } from "./game-types";
 import { resolveNumber } from "@/lib/stats";
 import { byEra, sumPitching, type PitchingLineInput, type PitchingTotals } from "@/lib/stats/pitching";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -37,7 +38,7 @@ export async function getGamePitchingForAdmin(gameId: string): Promise<GamePitch
 
 export type PitcherSeasonRow = PitchingTotals & { playerId: string; name: string; number: string };
 
-// シーズンの投手成績(誰でも閲覧)。終わった試合だけ。filterKey は打撃と同じ(all / official / open / t-<大会ID>)
+// シーズンの投手成績(誰でも閲覧)。終わった試合だけ。filterKey は打撃と同じ(all / <種類の ID> / t-<大会ID>)。成績に含めない種類は数えない
 export async function getSeasonPitching(season: number, filterKey = "all"): Promise<PitcherSeasonRow[]> {
   "use cache: remote";
   cacheTag(STATS_TAG);
@@ -45,7 +46,7 @@ export async function getSeasonPitching(season: number, filterKey = "all"): Prom
 
   const supabase = createPublicClient();
   const filter = parseGameFilter(filterKey);
-  const [games, players, numbers] = await Promise.all([
+  const [games, players, numbers, types] = await Promise.all([
     fetchAll((from, to) =>
       supabase
         .from("games")
@@ -59,8 +60,10 @@ export async function getSeasonPitching(season: number, filterKey = "all"): Prom
     fetchAll((from, to) =>
       supabase.from("season_numbers").select("season, player_id, number").lte("season", season).order("season").order("player_id").range(from, to),
     ),
+    getGameTypes(),
   ]);
-  const gameIds = games.filter((g) => matchesFilter(g, filter)).map((g) => g.id);
+  const inStats = statsTypeIds(types);
+  const gameIds = games.filter((g) => inStats.has(g.game_type) && matchesFilter(g, filter)).map((g) => g.id);
   if (gameIds.length === 0) return [];
   const lines = await fetchAll((from, to) =>
     supabase
@@ -96,15 +99,20 @@ export async function getPlayerPitching(playerId: string, season: number): Promi
   cacheTag(STATS_TAG);
   cacheLife("hours");
 
-  const { data, error } = await createPublicClient()
-    .from("pitching_lines")
-    .select("game_id, player_id, appearance_order, outs, earned_runs, decision, games!inner(game_date, opponent, season, status)")
-    .eq("player_id", playerId)
-    .eq("games.season", season)
-    .eq("games.status", "completed");
+  const [{ data, error }, types] = await Promise.all([
+    createPublicClient()
+      .from("pitching_lines")
+      .select("game_id, player_id, appearance_order, outs, earned_runs, decision, games!inner(game_date, opponent, season, status, game_type)")
+      .eq("player_id", playerId)
+      .eq("games.season", season)
+      .eq("games.status", "completed"),
+    getGameTypes(),
+  ]);
   if (error) throw new Error(error.message);
-  if (!data || data.length === 0) return null;
-  const games = data
+  const inStats = statsTypeIds(types);
+  const rows = (data ?? []).filter((l) => inStats.has(l.games.game_type));
+  if (rows.length === 0) return null;
+  const games = rows
     .map(({ games: g, ...l }) => ({ ...l, game_date: g.game_date, opponent: g.opponent }))
     .sort((a, b) => b.game_date.localeCompare(a.game_date));
   return { totals: sumPitching(games), games };

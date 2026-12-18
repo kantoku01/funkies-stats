@@ -7,7 +7,8 @@ import { LEDGER_TAG } from "@/lib/data/ledger";
 import { STATS_TAG } from "@/lib/data/stats";
 import { deleteGameCostOfLedger, syncGameCostFromLedger } from "@/lib/games/costs-server";
 import { parseLedgerForm, type LedgerFormErrors, type LedgerFormValues } from "@/lib/ledger/form";
-import { todayInJapan } from "@/lib/season";
+import { getTeamSettings } from "@/lib/data/settings";
+import { seasonOf as seasonOfDate, todayInJapan } from "@/lib/season";
 import { createClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,7 +20,7 @@ async function requireEditor(next: string) {
 
 export type LedgerFormState = { values: LedgerFormValues; errors: LedgerFormErrors; message: string | null };
 
-const seasonOf = (date: string) => date.slice(0, 4);
+const seasonOf = async (date: string) => seasonOfDate(date, (await getTeamSettings()).seasonRules);
 
 export async function createLedgerEntry(_prev: LedgerFormState, formData: FormData): Promise<LedgerFormState> {
   await requireEditor("/admin/ledger/new");
@@ -34,7 +35,7 @@ export async function createLedgerEntry(_prev: LedgerFormState, formData: FormDa
 
   updateTag(LEDGER_TAG);
   updateTag(STATS_TAG);
-  redirect(`/expenses?season=${seasonOf(parsed.record.entry_date)}`);
+  redirect(`/expenses?season=${await seasonOf(parsed.record.entry_date)}`);
 }
 
 export async function updateLedgerEntry(_prev: LedgerFormState, formData: FormData): Promise<LedgerFormState> {
@@ -52,7 +53,7 @@ export async function updateLedgerEntry(_prev: LedgerFormState, formData: FormDa
 
   updateTag(LEDGER_TAG);
   updateTag(STATS_TAG);
-  redirect(`/expenses?season=${seasonOf(parsed.record.entry_date)}`);
+  redirect(`/expenses?season=${await seasonOf(parsed.record.entry_date)}`);
 }
 
 export type LedgerActionState = { message: string | null };
